@@ -1,9 +1,12 @@
+import { midway, marquees } from './midway.js'
+import { platforms } from './rides.js'
+import { drawRides } from './rideArt.js'
 import * as T from 'three'
 
 export const carnivalSpot = {
   name: 'Carnival Pier',
   area: 'South',
-  description: 'Swing to the wheel hub or jump the coaster pylons.',
+  description: 'Web onto a gondola or hop aboard the coaster.',
   xyz: [20.8, 46.3, 323.6],
   dir: [1, 0, 1],
   pitch: 0.078,
@@ -27,7 +30,6 @@ const cream = 0xffe7a9,
   mint = 0x68ffe5,
   gold = 0xffaf2e
 const colors = [pink, gold, mint, 0xb69aff]
-const tau = Math.PI * 2
 
 // A clear boulevard down the middle, hotels stepping down to the water.
 // The two corner landmarks stay tall right out to the boardwalk.
@@ -51,25 +53,24 @@ for (const [i, row] of rows.entries()) {
   )
 }
 
-// The train circles a continuous rail. Every main support is a separate,
-// solid parkour landing with a clear takeoff strip on either side.
-function rail(t) {
-  return [-105 + 80 * Math.cos(t), 23 + 12 * Math.cos(3 * t) + 6 * Math.sin(5 * t), 384 + 17 * Math.sin(t)]
-}
-const platforms = Array.from({ length: 18 }, (_, i) => rail((i * tau) / 18))
-
-// The central posts and axle are fixed. The outer wheel and cars pass freely.
 function structure(add) {
+  for (const x of [-105, 80]) {
+    for (const s of [-1, 1]) add(ink, x + s * 6, 0, 363, 1.4, 6, 1.4)
+    add(ink, x, 6, 363, 14, 3.5, 1.6)
+  }
   for (const z of [378, 392]) {
     add(steel, 80, 0, z, 6, 54, 5)
-    add(coral, 80, 52, z, 10, 7, 6)
+    add(ink, 80, 52, z, 10, 7, 6)
     for (const x of [55, 105]) add(steel, x, 0, z, 8, 5, 6)
   }
   add(steel, 80, 54, 385, 7, 6, 8)
-  for (const [x, y, z] of platforms) add(grape, x, 0, z, 4.2, y - 1.2, 5)
+  for (const [x, y, z] of platforms) {
+    add(steel, x, 0, z, 3.5, Math.min(y - 2, 1.5), 3.5)
+    add(ink, x, 1.5, z, 1.34, y - 2.65, 1.34)
+  }
   for (const x of [133, 148, 163, 178, 193]) {
-    add(coral, x, 0, 372, 10, 6, 6)
-    add(grape, x, 0, 391, 10, 9, 6)
+    add(null, x, 0, 372, 10, 6, 6)
+    add(null, x, 0, 391, 10, 9, 6)
   }
   for (const x of [-165, -75, 135, 195]) {
     const { h, z } = hotels.find((b) => b.x === x && b.h >= 80)
@@ -92,40 +93,32 @@ export function carnivalLayout({ solid, building, place, land }) {
   land(-105, 384, 178, 48, true)
   land(80, 385, 88, 50, true)
   land(164, 380, 80, 40, true)
+  for (let i = 0; i <= 10; i++) place('Lamp', -190 + 17 * i, 0, 406)
+  for (let i = 0; i <= 5; i++) place('Lamp', 40 + 16 * i, 0, 407)
+  for (const x of [-189, -163, -135, -117, -93, -69, -43, -21, 40, 55, 68, 92, 105, 120])
+    place('Lamp', x, 0, 362)
   for (const { x, z, h, style } of hotels) {
     building(x, z, 20, 20, h, style)
     if (h > 12 && h < 80 && !(x === 45 && z === 345))
       place(style % 2 ? 'Chiller' : 'Reservoir', x - 6, h, z - 6)
-    place(style % 2 ? 'Lamp' : 'Laurel', x + 6, 0, z + 11.6)
+    place(style % 2 ? 'Lamp' : 'Laurel', x + (z === 345 && (x === 75 || x === -105) ? -7 : 6), 0, z + 11.6)
     if (style === 1) place('Taxi', x + 12.7, 0, z)
   }
   structure((_, ...box) => solid(...box))
 }
 
-// The whole district uses two static batches, two spinning wheel batches
-// and one group of moving cars. Draws share one unit box.
-export function carnivalScene(scene) {
+// Batch the fixed architecture separately from the rides.
+export function carnivalScene(scene, rides, kit) {
   const cube = new T.BoxGeometry()
   const metal = new T.MeshLambertMaterial(),
     neon = new T.MeshBasicMaterial()
-  const piece = new T.Object3D(),
-    axis = new T.Vector3(0, 1, 0)
-  const dir = new T.Vector3()
+  const piece = new T.Object3D()
   function batch(parent, material) {
     const parts = []
     function box(color, x, y, z, w, h, d, turn = 0) {
       piece.rotation.set(0, 0, turn)
       piece.position.set(x, y, z)
       piece.scale.set(w, h, d)
-      piece.updateMatrix()
-      parts.push([piece.matrix.clone(), color])
-    }
-    function beam(color, from, to, size) {
-      piece.position.fromArray(from)
-      dir.fromArray(to).sub(piece.position)
-      piece.position.addScaledVector(dir, 0.5)
-      piece.scale.set(size, dir.length() + 0.02, size)
-      piece.quaternion.setFromUnitVectors(axis, dir.normalize())
       piece.updateMatrix()
       parts.push([piece.matrix.clone(), color])
     }
@@ -140,13 +133,13 @@ export function carnivalScene(scene) {
       mesh.name = 'Carnival Pier'
       parent.add(mesh)
     }
-    return { box, beam, finish }
+    return { box, finish }
   }
   const base = batch(scene, metal),
     glow = batch(scene, neon)
   const lamp = glow.box,
     block = base.box
-  structure((color, x, y, z, w, h, d) => block(color, x, y + h / 2, z, w, h, d))
+  structure((color, x, y, z, w, h, d) => color && block(color, x, y + h / 2, z, w, h, d))
   for (const { x, z, h, tint } of hotels) {
     // Striped canopies for the short arcades, scalloped crowns for the hotels.
     if (h <= 12) {
@@ -179,135 +172,75 @@ export function carnivalScene(scene) {
     ])
       lamp(tint, x, h + d, z, w, 0.8, w)
   }
-  // Alternating bands on the playable stalls guide rooftop jumps.
-  for (const x of [133, 148, 163, 178, 193])
-    for (const [z, h] of [
-      [372, 6],
-      [391, 9],
-    ]) {
-      for (let j = 0; j < 10; j++) block(j % 2 ? cream : coral, x - 4.5 + j, h - 0.18, z, 0.98, 0.38, 6.08)
-      for (const s of [-1, 1]) {
-        block(ink, x, h * 0.5, z + s * 3, 8, h - 2, 0.08)
-        for (let i = -4; i <= 4; i++)
-          lamp(i % 2 ? cream : gold, x + i, h - 0.85, z + s * 3.1, 0.35, 0.35, 0.15)
+  midway(scene)
+  marquees(scene)
+  for (const x of [-105, 80]) {
+    const trim = x > 0 ? 0x077c82 : coral
+    for (const s of [-1, 1]) {
+      const post = x + s * 6
+      block(trim, post, 3, 363, 1.16, 6, 1.46)
+      lamp(cream, post, 3, 363, 0.14, 6, 1.5)
+      for (const y of [0.4, 1, 5, 5.75]) {
+        block(steel, post, y, 363, 1.49, 0.42, 1.52)
+        lamp(gold, post, y + 0.12, 363, 1.51, 0.07, 1.55)
       }
+      for (const y of [6.13, 9.37]) {
+        block(trim, x, y, 363, 14.1, 0.28, 1.71)
+        for (let i = -14; i <= 14; i++)
+          lamp(cream, x + i * 0.48, y, 363 + s * 0.86, 0.13, 0.13, 0.08, Math.PI / 4)
+      }
+      block(trim, x + 6.91 * s, 7.75, 363, 0.16, 3.5, 1.66)
+      block(ink, x + 4.42 * s, 0.012, 373, 0.32, 0.02, 23)
+      block(cream, x + 4.42 * s, 0.026, 373, 0.11, 0.01, 23)
+      for (let k = 0; k < 9; k++)
+        block(cream, x + 4.04 * s, 0.018, 362 + 2.65 * k, 0.32, 0.02, 0.32, Math.PI / 4)
     }
-
+  }
   for (let j = 0; j < 18; j++) {
     const [x, y, z] = platforms[j]
-    const color = colors[j % 4]
-    lamp(color, x, y - 1.65, z, 4.24, 0.33, 5.04)
-    for (const sign of [-1, 1]) lamp(color, x + sign * 1.4, y / 2 - 1, z, 0.24, y - 3, 5.05)
-    for (let k = 0; k < 7; k++) {
-      const t = (tau * (j + k / 7)) / 18
-      const a = rail(t),
-        b = rail(t + tau / 126)
-      // An enclosed ribbon lit along the crest of the three drops.
-      base.beam(coral, [a[0], a[1] - 0.77, a[2]], [b[0], b[1] - 0.77, b[2]], 1)
-      glow.beam(j % 2 ? gold : pink, a, b, 0.38)
+    const color = j % 3 === 0 ? cream : mint
+    block(ink, x, 1.19, z, 3.54, 0.28, 3.54)
+    lamp(gold, x, 0.97, z, 3.51, 0.12, 3.51)
+    for (const s of [-1, 1]) {
+      block(coral, x + 0.52 * s, y / 2, z, 0.3, y - 2.3, 1.36)
+      block(coral, x, y / 2, z + 0.52 * s, 1.36, y - 2.3, 0.3)
+      lamp(color, x, y / 2, z + 0.68 * s, 0.12, y - 2.3, 0.06)
+      lamp(gold, x + 0.68 * s, y / 2, z, 0.06, y - 2.3, 0.12)
+    }
+    for (let k = 2; k < y - 1.6; k += 4) {
+      block(steel, x, k, z, 1.52, 0.58, 1.52)
+      block(ink, x, k + 0.2, z, 1.56, 0.16, 1.56)
+      lamp(cream, x, k - 0.25, z, 1.55, 0.055, 1.55)
     }
   }
   for (const z of [378, 392]) {
-    const side = Math.sign(z - 385)
+    for (const side of [-1, 1]) {
+      lamp(gold, 80 + 2 * side, 27, z, 0.24, 50, 5.12)
+      block(ink, 80 + 2.62 * side, 26, z, 0.64, 52, 5.08)
+      block(ink, 80 + 25 * side, 4.3, z, 8.04, 0.4, 6.08)
+      lamp(cream, 80 + 25 * side, 3.9, z, 8.02, 0.15, 6.04)
+    }
     for (const s of [-1, 1]) {
-      base.beam(coral, [80 + 25 * s, 5, z], [80, 56, z], 2.9)
-      glow.beam(cream, [80 + 25 * s, 5, z + 1.5 * side], [80, 56, z + 1.5 * side], 0.38)
-      lamp(gold, 80 + 2 * s, 27, z, 0.24, 50, 5.12)
+      const front = z + 3 * s
+      for (const f of [-1, 1]) {
+        block(coral, 80 + f * 3.93, 55.5, front, 2.05, 6.99, 0.05)
+        for (let i = 0; i < 3; i++)
+          lamp(
+            i % 2 ? cream : gold,
+            80 + f * (4.46 - i * 0.41),
+            55.5,
+            front + 0.04 * s,
+            0.18,
+            4.3 - i * 0.92,
+            0.05,
+          )
+        block(steel, 80, 55.5 + 3.33 * f, front, 10, 0.31, 0.08)
+        lamp(cream, 80, 55.5 + 3.31 * f, front + 0.06 * s, 9.95, 0.1, 0.04)
+      }
     }
-    lamp(mint, 80, 58.25, z, 10.1, 0.38, 6.1)
-    for (let j = 0; j < 12; j++) {
-      const t = (j * tau) / 12
-      lamp(
-        j % 2 ? pink : cream,
-        80 + 2.4 * Math.sin(t),
-        55.4 + 2.4 * Math.cos(t),
-        z + 3.1 * side,
-        0.56,
-        1.55,
-        0.12,
-        -t,
-      )
-    }
+    for (const y of [2, 9, 16, 23, 30, 37, 44, 51]) block(grape, 80, y, z, 6.05, 0.66, 5.16)
   }
   base.finish()
   glow.finish()
-
-  const wheel = new T.Group()
-  wheel.position.set(80, 57, 385)
-  scene.add(wheel)
-  const frame = batch(wheel, metal),
-    bulbs = batch(wheel, neon)
-  const rim = (t, r, z) => [Math.sin(t) * r, Math.cos(t) * r, z]
-  const count = 18
-  for (let i = 0; i < count; i++) {
-    const t = (tau * i) / count
-    for (const s of [-1, 1]) {
-      const z = 2.35 * s
-      frame.beam(steel, rim(t, 0, z), rim(t, 45, z), 0.56)
-      bulbs.beam(colors[i % 4], rim(t, 8, z * 1.12), rim(t, 43, z * 1.12), 0.21)
-      for (let j = 0; j < 4; j++) {
-        const a = t + (j * tau) / (count * 4),
-          b = a + tau / (count * 4)
-        frame.beam(coral, rim(a, 45, z), rim(b, 45, z), 0.88)
-        bulbs.beam(cream, rim(a, 45, z * 1.21), rim(b, 45, z * 1.21), 0.4)
-        bulbs.beam(i % 2 ? pink : mint, rim(a, 41, z), rim(b, 41, z), 0.45)
-        bulbs.beam(i % 2 ? cream : gold, rim(a, 15, z), rim(b, 15, z), 0.62)
-        frame.beam(steel, rim(a, 41, z), rim(b, 45, z), 0.42)
-      }
-    }
-    frame.beam(steel, rim(t, 43, -2.4), rim(t, 43, 2.4), 0.66)
-  }
-  frame.finish()
-  bulbs.finish()
-  // Space train cars by arc length, including around the tight turns.
-  const path = new T.CatmullRomCurve3(
-    Array.from({ length: 126 }, (_, i) => new T.Vector3(...rail((tau * i) / 126))),
-    true,
-  )
-  const trackLength = path.getLength()
-  const carPosition = new T.Vector3(),
-    forward = new T.Vector3(0, 0, 1)
-  const cars = new T.InstancedMesh(cube, neon, count * 5 + 12)
-  cars.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  cars.boundingSphere = new T.Sphere(new T.Vector3(0, 52, 360), 232)
-  cars.name = 'Gondolas and train'
-  const tint = new T.Color()
-  let time = 0,
-    n = 0
-  const car = (color, x, y, z, w, h, d) => {
-    piece.position.set(x, y, z)
-    piece.scale.set(w, h, d)
-    piece.updateMatrix()
-    if (!cars.parent) cars.setColorAt(n, tint.set(color))
-    cars.setMatrixAt(n++, piece.matrix)
-  }
-  function animate(dt, player) {
-    time += dt
-    if (player && player.z < 110) return
-    wheel.rotation.z = -time * 0.115
-    n = 0
-    piece.rotation.set(0, 0, 0)
-    for (let j = 0; j < count; j++) {
-      const a = (tau * j) / count - wheel.rotation.z
-      const x = 80 + 43 * Math.sin(a),
-        y = 57 + 43 * Math.cos(a)
-      const color = colors[j % 4]
-      car(ink, x, y - 0.8, 385, 0.6, 1.6, 0.6)
-      car(color, x, y - 1.55, 385, 4.9, 0.63, 3.85)
-      car(ink, x, y - 2.86, 385, 4.7, 2.1, 3.63)
-      car(cream, x, y - 2.76, 385, 3.88, 1.36, 3.67)
-      car(color, x, y - 4, 385, 4.55, 1.09, 3.6)
-    }
-    for (let j = 0; j < 6; j++) {
-      const t = (1 + (25 * time - 3.35 * j) / trackLength) % 1
-      const { x, y, z } = path.getPointAt(t, carPosition)
-      piece.quaternion.setFromUnitVectors(forward, path.getTangentAt(t, dir))
-      car(ink, x, y + 0.94, z, 2.55, 1.6, 2.86)
-      car(j % 2 ? pink : gold, x, y + 1.1, z, 2.64, 0.9, 2.94)
-    }
-    cars.instanceMatrix.needsUpdate = true
-  }
-  animate(0)
-  scene.add(cars)
-  return animate
+  return drawRides(scene, rides, kit)
 }

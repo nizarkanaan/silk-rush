@@ -830,7 +830,8 @@ input[type='checkbox'] {
 #marker.air:after {display:none}
 
 
-.maplinks { display:flex; align-items:center; justify-content:space-between; }
+.maplinks { display:flex; align-items:center; justify-content:space-between; gap:.45em; flex-wrap:wrap; }
+.maplinks .link { font-size:1em; }
 .launch { color:#95ffe6 }
 .chart .pin {
   position:absolute;

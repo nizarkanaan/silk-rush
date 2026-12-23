@@ -17,7 +17,7 @@ import { $, show, tools } from './screens.js'
 import { coach, hud, notify, resetHints } from './hud.js'
 import { sound, unlock, wind, music } from './sound.js'
 import { Rescue } from './rescue.js'
-import { summit, destinations, outerDistricts } from './map.js'
+import { summit, destinations, outerDistricts, rides } from './map.js'
 
 const options = {
   sensitivity: 1,
@@ -291,13 +291,17 @@ document.addEventListener('click', async (e) => {
   if (id === 'map' && !run) change('map')
   if (id === 'close-map') closeMap()
   if (id.startsWith('travel-') && page === 'map') {
-    district = id === 'travel-peak' ? summit : destinations.concat(outerDistricts)[Number(id.slice(7))]
+    const ride = rides[id.slice(7)]
+    district =
+      ride ?? (id === 'travel-peak' ? summit : destinations.concat(outerDistricts)[Number(id.slice(7))])
     reset()
     resume()
     notify(
-      district === summit || district === outerDistricts[0]
-        ? 'Run off the edge · Hold V to glide'
-        : district.name,
+      ride
+        ? ride.description
+        : district === summit || district === outerDistricts[0]
+          ? 'Run off the edge · Hold V to glide'
+          : district.name,
     )
     draw(1 / 60)
   }
@@ -485,11 +489,16 @@ function step() {
   if (p.gliding && !soaring) playSound('wings')
   if (p.web?.perfect && !ready) playSound('ready')
   if (action === 'kick') playSound('jump')
+  if (action === 'board') {
+    rig.settlePitch = -0.08
+    notify('On board · Space to jump off', 1.6)
+    playSound('gate')
+  }
   if (action === 'jump' || action === 'vault') playSound('bound')
   if (p.outside && !survival() && !flight()) {
     const water = p.p.y < 0
     reset()
-    notify(water ? 'Back on dry land' : 'City edge · Returned to safety')
+    notify(water ? 'Back on dry land' : 'Returned to safety')
   }
   if (!run) {
     combo.step(STEP, p, action)
@@ -519,7 +528,7 @@ function step() {
     playSound('moth')
     notify('Gold moth · Flood paused for 2s')
   }
-  if (p.arrived && !precision() && rig.pitch > 0.36) rig.settlePitch = 0.12
+  if (p.arrived && !precision() && action !== 'board' && rig.pitch > 0.36) rig.settlePitch = 0.12
   const crash = flight() && (p.grounded || !!p.wall)
   const event = run?.step(STEP, p.p, p.arrived, p.outside || crash)
   if (run) run.ghost.record(run.time, p)
@@ -575,7 +584,7 @@ function draw(dt) {
   refreshAim()
   const target = Number(flight() || options.night)
   rig.night += Math.sign(target - rig.night) * Math.min(Math.abs(target - rig.night), dt / 1.8)
-  const speed = page === 'countdown' ? 0 : p.diving ? p.v.length() : p.pace
+  const speed = page === 'countdown' ? 0 : p.diving ? p.v.length() : p.travelSpeed
   wind(options.sound ? speed : 0)
   music({
     active: true,
@@ -642,6 +651,9 @@ window.render_game_to_text = () =>
       grounded: p.grounded,
       wall: coords(p.wall?.normal) ?? null,
       web: p.web?.kind ?? null,
+      riding: p.carrier?.name ?? null,
+      travelSpeed: +p.travelSpeed.toFixed(2),
+      anchoredTo: p.web?.box?.kind ?? null,
       anchor: coords(p.web?.point),
       anchors: p.web?.anchors?.map(coords),
       charge: p.web?.charge,

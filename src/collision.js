@@ -80,6 +80,10 @@ export function cast(boxes, origin, direction, limit, padding = 0) {
     normalAxis = a
     sign = s
   }
+  if (boxes.rides && maxZ >= 360) {
+    const hit = boxes.rides.cast(origin, direction, dist, padding)
+    if (hit) return hit
+  }
   if (!box) return null
   const normal = new V()
   normal[normalAxis] = sign
@@ -87,10 +91,16 @@ export function cast(boxes, origin, direction, limit, padding = 0) {
 }
 
 export function support(boxes, p, n) {
-  return cast(boxes, p.clone().addScaledVector(n, 0.01), n.clone().negate(), 0.025, RADIUS)?.box
+  // Include the exact lip of a roof. Movement rays can still leave it.
+  return cast(boxes, p.clone().addScaledVector(n, 0.01), n.clone().negate(), 0.025, RADIUS + 0.00001)?.box
 }
 
 export function contains(boxes, p, padding = 0) {
+  if (p.z >= 360 && boxes.rides?.overlap(p, padding)) return true
+  return containsStatic(boxes, p, padding)
+}
+
+export function containsStatic(boxes, p, padding) {
   return nearby(boxes, p, padding).some((b) =>
     AXES.every((k) => p[k] > b.min[k] - padding + EPS && p[k] < b.max[k] + padding - EPS),
   )

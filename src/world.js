@@ -1,3 +1,4 @@
+import { roofMaterials, dressRoof } from './roofArt.js'
 import { districtWalls } from './facades.js'
 import { districtShops, districtShopLight } from './streets.js'
 import { dressBlocks, structuralDetails } from './architecture.js'
@@ -7,6 +8,7 @@ import { CITY_WIDTH, HALF_CITY } from './bounds.js'
 import { zenithLayout, zenithScene } from './zenith.js'
 import { gardensLayout, gardensScene } from './gardens.js'
 import { carnivalLayout, carnivalScene } from './carnival.js'
+import { createRides } from './rides.js'
 import { asset } from './assets.js'
 import { rooftopPigeons } from './pigeons.js'
 import { viaductLayout, viaductScene } from './viaduct.js'
@@ -209,6 +211,7 @@ export function cityLayout() {
     }
   const { modules: crowns, additions } = dressBlocks(buildings, boxes, solid)
   indexCity(boxes)
+  boxes.rides = createRides()
   return { boxes, buildings, modules, bridges, ground, harbor, crowns, additions }
 }
 
@@ -352,21 +355,39 @@ function facade(style) {
   return material
 }
 
-function roofSurface() {
-  const c = context(1024),
-    rand = randomStream(242)
-  fill(c, '#5c637b', 0, 0, 1024, 1024)
-  for (let x = 0; x < 1024; x += 128)
-    for (let y = 0; y < 1024; y += 128) {
-      fill(c, '#292d49', x, y, 128, 128)
-      fill(c, rand() < 0.5 ? '#626b80' : '#677084', x + 1, y + 1, 126, 126)
-      fill(c, '#9ba2a9', x + 1, y + 1, 126, 1)
-      fill(c, '#8895ac', x + 1, y + 2, 1, 126)
-      for (let j = 0; j < 24; j++)
-        fill(c, '#32395513', x + rand() * 118, y + rand() * 126, rand() * 9, rand() * 3)
+// Painted timber at the pier. Offset butt joints across planks and pair the
+// fasteners on either side. Colour and bump share the same grain direction.
+function boardwalk() {
+  const c = context(1024)
+  const rand = randomStream(556)
+  fill(c, '#29192c', 0, 0, 1024, 1024)
+  for (let y = 0; y < 1024; y += 32) {
+    const offset = Math.floor(rand() * 8) * 64
+    for (let x = offset - 512; x < 1024; x += 512) {
+      const plank = ['#98644f', '#906054', '#88595a', '#a06c52', '#86605c'][Math.floor(rand() * 5)]
+      fill(c, plank, x + 1, y + 1, 510, 30)
+      fill(c, '#ffda9266', x + 1, y + 1, 510, 1.5)
+      for (let i = 0; i < 85; i++) {
+        const start = rand() * 488
+        fill(
+          c,
+          i % 3 ? '#55223931' : '#ffe5a223',
+          x + 1 + start,
+          y + 2 + rand() * 27,
+          Math.min(508 - start, 25 + rand() * 88),
+          rand() * 1.3,
+        )
+      }
+      for (const end of [10, 502])
+        for (const v of [8, 24]) {
+          fill(c, '#e0aa77', x + end, y + v, 3, 4)
+          fill(c, '#322034', x + end, y + v, 3, 3)
+        }
     }
-  grit(c, rand, 36000)
-  return paving(c, texture(c), rand, false)
+  }
+  grit(c, rand, 12000)
+  const map = texture(c)
+  return new T.MeshPhongMaterial({ map, bumpMap: map, bumpScale: 0.018, shininess: 12, specular: 0x2d1c18 })
 }
 
 function streetSurface() {
@@ -489,8 +510,10 @@ function architecture(scene, { buildings, bridges, ground, modules, additions })
   walls[0] = palettes.map((_, i) => facade(i))
   const shops = districtShops()
   shops[0] = storefronts()
-  const roof = roofSurface(),
-    street = streetSurface()
+  const roofs = roofMaterials(),
+    roof = roofs[0],
+    street = streetSurface(),
+    timber = boardwalk()
   roof.vertexColors = true
   const roofTints = [
     [1, 1, 1],
@@ -525,12 +548,15 @@ function architecture(scene, { buildings, bridges, ground, modules, additions })
       )
       g.rotateY(yaw)
     }
-    if (mat === roof)
+    if (mat.userData.roof) {
+      dressRoof(g, district, x, y, z, w, h)
       g.setAttribute('color', new T.Float32BufferAttribute(Array(4).fill(roofTints[district]).flat(), 3))
+    }
     draw(g.translate(x, y, z), mat)
   }
   for (const { x, z, w, d, dock } of ground) {
-    plane(dock ? roof : street, x, 0, z, w, d, w / (dock ? 12 : 30), d / (dock ? 12 : 30))
+    if (dock && z > 360) plane(timber, x, 0, z, w, d, w / 9, d / 9)
+    else plane(dock ? roof : street, x, 0, z, w, d, w / (dock ? 12 : 30), d / (dock ? 12 : 30))
     for (const s of [-1, 1]) {
       beam(dark, x + s * (w / 2 - 0.15), -1.1, z, 0.3, 2.17, d)
       beam(dark, x, -1.1, z + s * (d / 2 - 0.15), w, 2.17, 0.3)
@@ -582,7 +608,7 @@ function architecture(scene, { buildings, bridges, ground, modules, additions })
         ((style + 1) % 4) / 4,
       )
     }
-    plane(roof, x, h, z, w, d, w / 10, d / 10, null, 0, district)
+    plane(roofs[district], x, h, z, w, d, w / 10, d / 10, null, 0, district)
     beam(dark, x, h - 0.39, z, w + 0.095, 0.23, d + 0.095)
     beam(stone, x, h - 0.15, z, w + 0.18, 0.23, d + 0.18)
     beam(dark, x, y + 0.2, z, w + 0.08, 0.4, d + 0.08)
@@ -708,8 +734,10 @@ function flock(scene) {
 
 export async function createWorld(scene) {
   const layout = cityLayout()
-  const [kit, harbor, crowns] = await Promise.all(
-    ['city', 'harbor', 'crowns'].map((name) => new GLTFLoader().loadAsync(asset('models/' + name + '.glb'))),
+  const [kit, harbor, crowns, rides] = await Promise.all(
+    ['city', 'harbor', 'crowns', 'rides'].map((name) =>
+      new GLTFLoader().loadAsync(asset('models/' + name + '.glb')),
+    ),
   )
   architecture(scene, layout)
   murals(scene, layout.buildings)
@@ -721,7 +749,7 @@ export async function createWorld(scene) {
   parkScene(scene)
   zenithScene(scene)
   const gardens = gardensScene(scene)
-  const carnival = carnivalScene(scene)
+  const carnival = carnivalScene(scene, layout.boxes.rides, rides.scene)
   const ember = emberScene(scene)
   const overhead = flock(scene)
   const perched = rooftopPigeons(scene)

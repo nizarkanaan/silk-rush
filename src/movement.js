@@ -1,5 +1,5 @@
 import { Vector3 as V, Quaternion } from 'three'
-import { cast, AXES, RADIUS, support } from './collision.js'
+import { cast, AXES, RADIUS, support, containsStatic, contains } from './collision.js'
 import { beginWeb, perfectRelease, swing } from './web.js'
 import { HALF_CITY, CEILING } from './bounds.js'
 import { steerWings } from './glide.js'
@@ -25,6 +25,9 @@ export class Crawler {
     this.forward = forward.clone().projectOnPlane(up).normalize()
     this.facing = this.forward.clone()
     this.grounded = true
+    this.carrier = null
+    this.carried = new V()
+    this.trapped = false
     this.web = null
     this.diving = false
     this.gliding = false
@@ -57,6 +60,8 @@ export class Crawler {
   }
 
   detach() {
+    if (this.carrier) this.v.add(this.carried)
+    this.carrier = null
     this.grounded = false
     this.gliding = false
     this.diving = false
@@ -89,13 +94,13 @@ export class Crawler {
       this.queuedJump = 0.16
       return false
     }
-    const fromFloor = this.grounded && this.n.y === 1
-    const jumping = !this.web && this.n.y !== -1
+    const fromFloor = this.grounded && this.n.y > 0.55
+    const jumping = !this.web && this.n.y > -0.55
     if (!this.web) {
       // A late press after a running takeoff has the same arc as a normal jump.
       if (!this.grounded) this.v.y = 0
       this.v.addScaledVector(this.n, 12)
-      if (!this.n.y) this.v.y += 5
+      if (Math.abs(this.n.y) < 0.55) this.v.y += 5
     } else {
       this.v.clampLength(0, MAX_RUN)
       this.v.y += 4
@@ -145,6 +150,8 @@ export class Crawler {
   }
 
   land(hit, input) {
+    this.carrier = hit.box?.frame
+    this.carried.set(0, 0, 0)
     this.gliding = false
     this.diving = false
     this.diveDrop = 0
@@ -198,7 +205,7 @@ export class Crawler {
     const next = cast(this.boxes, this.p, dir, remaining * this.v.length() + 1e-7, RADIUS)
     if (next) {
       this.p.copy(next.point)
-      if (next.normal.y === 1) this.land(next, input)
+      if (next.normal.y > 0.55) this.land(next, input)
       else this.v.projectOnPlane(next.normal)
     } else this.p.addScaledVector(this.v, remaining)
     if (this.grounded && !support(this.boxes, this.p, this.n)) this.detach()
@@ -230,6 +237,7 @@ export class Crawler {
       parkour &&
       !input.attach &&
       hit &&
+      !hit.box.frame &&
       hit.distance > pace * 0.19 &&
       hit.box.max.y + RADIUS - this.p.y <= 1.7 &&
       !cast(this.boxes, this.p, UP, 2.5, RADIUS)
@@ -240,15 +248,61 @@ export class Crawler {
       return this.fly(wish, dt, input)
     }
     if (hit && hit.distance <= distance + 1e-7) {
-      if (this.n.y === 1 && !hit.normal.y && !input.attach) return this.slide(hit, dt, input)
+      // The end of a tilted sleeper can stand a few millimetres above
+      // its neighbour. Follow the actual crest instead of turning up the seam.
+      if (old?.kind === 'track' && hit.box.kind === 'track' && hit.normal.dot(this.n) < 0.5) {
+        const ahead = this.p
+          .clone()
+          .addScaledVector(dir, distance + 0.001)
+          .addScaledVector(this.n, 0.12)
+        const crest = cast(this.boxes, ahead, this.n.clone().negate(), 0.24, RADIUS)
+        if (
+          crest?.box.kind === 'track' &&
+          crest.normal.dot(this.n) > 0.78 &&
+          !contains(this.boxes, crest.point, RADIUS)
+        ) {
+          this.p.copy(crest.point)
+          this.align(crest.normal)
+          return
+        }
+      }
+      if (this.n.y > 0.55 && Math.abs(hit.normal.y) < 0.55 && !input.attach) return this.slide(hit, dt, input)
       this.wall = null
       this.p.copy(hit.point)
+      this.carrier = hit.box.frame
       this.align(hit.normal)
       return
     }
     this.p.addScaledVector(this.v, dt)
-    if (support(this.boxes, this.p, this.n)) return
-    if (this.n.y === 1 && !input.attach) {
+    const floor = support(this.boxes, this.p, this.n)
+    if (floor) {
+      this.carrier = floor.frame
+      return
+    }
+    if (old?.frame) {
+      // Follow small drops. For deliberate climbs, probe back around the
+      // edge in the local surface frame, including on moving gondolas.
+      const next = cast(this.boxes, this.p, this.n.clone().negate(), 0.14, RADIUS)
+      if (next && next.normal.dot(this.n) > 0.78) {
+        this.p.copy(next.point)
+        this.align(next.normal)
+        this.carrier = next.box.frame
+        return
+      }
+      if (input.attach) {
+        const around = this.p.clone().addScaledVector(this.n, -0.045)
+        const side = cast(this.boxes, around, dir.negate(), distance + 0.04, RADIUS)
+        if (side?.box.frame === old.frame && !contains(this.boxes, side.point, RADIUS)) {
+          this.p.copy(side.point)
+          this.align(side.normal)
+          return
+        }
+      }
+      this.detach()
+      this.edgeTime = 0.15
+      return
+    }
+    if (this.n.y > 0.55 && !input.attach) {
       this.detach()
       this.edgeTime = 0.15
       return
@@ -374,11 +428,15 @@ export class Crawler {
     if (hit) {
       this.p.copy(hit.point)
       if (zip) {
+        if (hit.box.frame?.name === 'Coaster') {
+          this.arrived = true
+          return this.board(hit.box)
+        }
         this.arrived = hit.point.distanceTo(this.web.target) < 0.4
-      } else if (!hit.normal.y && !input.attach) {
+      } else if (Math.abs(hit.normal.y) < 0.55 && !input.attach) {
         return this.slide(hit, dt, input)
-      } else if (hit.normal.y === -1 && !input.attach) {
-        this.v.y = 0
+      } else if (hit.normal.y < -0.55 && !input.attach) {
+        this.v.projectOnPlane(hit.normal)
         this.leap = null
         this.web = null
         return
@@ -389,7 +447,7 @@ export class Crawler {
       this.land(hit, input)
     } else if (zip && distance <= travel + 1e-5) {
       this.arrived = true
-      this.land({ point: this.web.target, normal: this.web.normal }, input)
+      this.land({ point: this.web.target, normal: this.web.normal, box: this.web.box }, input)
     } else this.p.addScaledVector(this.v, dt)
   }
 
@@ -401,9 +459,57 @@ export class Crawler {
       .normalize()
   }
 
+  // Grab the nose of the car, clear of the gap between the two seat backs.
+  board(box) {
+    const car = box.frame
+    this.land({
+      point: new V(0, 0.325 + RADIUS, 0.56).applyQuaternion(car.rotation).add(car.center),
+      normal: UP.clone().applyQuaternion(car.rotation),
+      box,
+    })
+    this.forward.set(0, 0, 1).applyQuaternion(car.rotation)
+    this.facing.copy(this.forward)
+    this.action = 'board'
+  }
+
+  ride(dt, rides) {
+    rides.step(dt)
+    const anchor = this.web?.box?.frame
+    if (anchor) {
+      anchor.carry(this.web.point)
+      if (this.web.target) anchor.carry(this.web.target)
+      if (this.web.normal) this.web.normal.applyQuaternion(anchor.delta)
+      for (const point of this.web.anchors ?? []) anchor.carry(point)
+    }
+    if (this.p.z < 360) return
+    const frame = this.carrier
+    if (frame) {
+      this.carried.copy(this.p)
+      frame.carry(this.p)
+      this.carried.subVectors(this.p, this.carried).multiplyScalar(1 / dt)
+      // Avoid rolling the horizon through a full circle on the wheel face.
+      if (frame !== rides.wheel || Math.abs(this.n.z) < 0.99) this.forward.applyQuaternion(frame.delta)
+      for (const v of [this.n, this.facing, this.v]) v.applyQuaternion(frame.delta)
+    }
+    // Even a stationary player can be hit. Resolve a passing car or spoke
+    // before the player's own sweep. Catch a rider waiting on the rails.
+    for (let i = 0; i < 5; i++) {
+      const hit = rides.overlap(this.p, RADIUS, !frame)
+      if (!hit) break
+      const { box, normal, depth } = hit
+      if (box.kind === 'car' && ((frame === rides.bed && this.n.y > 0) || this.web?.kind === 'zip'))
+        return this.board(box)
+      this.p.addScaledVector(normal, depth + 0.00001)
+      if (this.v.dot(normal) < 0) this.v.projectOnPlane(normal)
+      if (this.grounded && !support(this.boxes, this.p, this.n)) this.detach()
+    }
+    this.trapped = containsStatic(this.boxes, this.p, RADIUS) || !!rides.overlap(this.p, RADIUS)
+  }
+
   step(dt, input) {
     this.action = null
     this.arrived = false
+    if (this.boxes.rides) this.ride(dt, this.boxes.rides)
     if (this.web?.kind === 'sling') {
       chargeSling(this, dt)
       return null
@@ -436,12 +542,19 @@ export class Crawler {
     return this.grounded || this.web ? this.v.length() : Math.hypot(this.v.x, this.v.z)
   }
 
+  get travelSpeed() {
+    return this.carrier ? this.v.clone().add(this.carried).length() : this.pace
+  }
+
   get outside() {
-    return !(
-      Math.abs(this.p.x) < HALF_CITY - 1 &&
-      Math.abs(this.p.z) < HALF_CITY - 1 &&
-      this.p.y > -1.25 &&
-      this.p.y < CEILING
+    return (
+      this.trapped ||
+      !(
+        Math.abs(this.p.x) < HALF_CITY - 1 &&
+        Math.abs(this.p.z) < HALF_CITY - 1 &&
+        this.p.y > -1.25 &&
+        this.p.y < CEILING
+      )
     )
   }
 }

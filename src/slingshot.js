@@ -6,12 +6,12 @@ const UP = new V(0, 1, 0)
 const CHARGE_TIME = 0.7
 const DRAW = 1.2
 
-function visible(boxes, from, point) {
+function visible(boxes, from, point, frame) {
   const ray = point.clone().sub(from)
   const distance = ray.length()
   if (distance > RANGE || distance < 1.1) return false
   const hit = cast(boxes, from, ray.normalize(), distance + 0.001)
-  return hit && Math.abs(hit.distance - distance) < 0.001
+  return hit && hit.box.frame === frame && Math.abs(hit.distance - distance) < 0.001
 }
 
 // Try a wide fork first, then narrower gaps or a vertical pair on a post.
@@ -24,7 +24,7 @@ function fork(p, hit) {
   for (const axis of [side, new V().crossVectors(hit.normal, side)]) {
     for (const spread of [5, 3, 1.5, 0.7]) {
       const pair = [-spread, spread].map((d) => hit.point.clone().addScaledVector(axis, d))
-      if (pair.every((a) => visible(p.boxes, p.p, a))) return pair
+      if (pair.every((a) => visible(p.boxes, p.p, a, hit.box?.frame))) return pair
     }
   }
 }
@@ -41,7 +41,7 @@ function direction(p, point) {
 export function beginSling(p, hit) {
   if (!p.grounded || p.n.y < 0) return 'Brace on the ground or a wall'
   if (hit?.error || !hit?.point || !hit.normal) return hit?.error ?? 'Aim at a surface'
-  if (!visible(p.boxes, p.p, hit.point)) return 'Anchor blocked'
+  if (!visible(p.boxes, p.p, hit.point, hit.box?.frame)) return 'Anchor blocked'
   const anchors = fork(p, hit)
   if (!anchors) return 'Aim at a wider surface'
   if (cast(p.boxes, p.p, direction(p, hit.point), 2.5, RADIUS)) return 'Launch path blocked'
@@ -49,6 +49,7 @@ export function beginSling(p, hit) {
   const back = p.p.clone().sub(point).projectOnPlane(p.n).normalize()
   p.web = {
     kind: 'sling',
+    box: hit.box,
     point,
     anchors,
     length: point.distanceTo(p.p),
@@ -73,7 +74,7 @@ export function chargeSling(p, dt) {
   if (
     cast(p.boxes, p.p, web.back, distance, RADIUS) ||
     !support(p.boxes, next, p.n) ||
-    !web.anchors.every((a) => visible(p.boxes, next, a))
+    !web.anchors.every((a) => visible(p.boxes, next, a, web.box?.frame))
   )
     return
   p.p.copy(next)

@@ -54,6 +54,10 @@ function motionLabel(p, fast) {
   if (p.web) return p.web.kind === 'swing' ? 'Swinging' : 'Zipping'
   if (p.wall) return p.grounded ? 'At wall' : 'Wall slide'
   if (!p.grounded) return 'Airborne'
+  if (p.carrier?.name === 'Coaster') return 'Coaster'
+  if (p.carrier?.name === 'Cabin') return 'Gondola'
+  if (p.carrier?.name === 'Wheel') return 'Ferris wheel'
+  if (p.carrier?.name === 'Rail') return 'On the rails'
   if (p.n.y === -1) return 'Ceiling'
   if (!p.n.y) return fast ? 'Wall run' : 'Climbing'
   return fast ? 'Sprinting' : 'Crawling'
@@ -101,7 +105,7 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
   feedback.hidden = (life -= dt) <= 0
   countdown.hidden = remaining <= 0
   if (remaining > 0) countdown.textContent = Math.ceil(remaining)
-  const travel = remaining > 0 ? 0 : p.diving || (p.gliding && !flight) ? p.v.length() : p.pace
+  const travel = remaining > 0 ? 0 : p.diving || (p.gliding && !flight) ? p.v.length() : p.travelSpeed
   const speed = Math.round(travel)
   const state = flight && remaining > 0 ? 'Ready' : motionLabel(p, speed >= SPRINT)
   const label = state + '  •  ' + (rig.first ? 'First person' : 'Third person')

@@ -56,6 +56,24 @@ export const outerDistricts = [zenithSpot, gardensSpot, carnivalSpot, emberSpot]
   ({ name, area, description, xyz, dir, pitch }) => destination(name, area, description, xyz, dir, pitch),
 )
 export const summit = destination('Beacon launch', 'North', '', [-105, 142.3, -157], [0, 0, 1], -0.33)
+export const rides = {
+  wheel: destination(
+    'Ferris wheel',
+    'South',
+    'Aim at a rim or gondola · Hold right mouse',
+    [45, 50.3, 352],
+    [-0.21, 0, 1],
+    0.669,
+  ),
+  coaster: destination(
+    'Roller coaster',
+    'South',
+    'Zip onto the rails · Wait for the train',
+    [-15, 54.3, 355.3],
+    [-1.4, 0, 1],
+    -0.836,
+  ),
+}
 
 // Draw the street plan from the same footprints the player traverses.
 export function cityMap({ ground, buildings }, position, rescue) {
@@ -88,7 +106,9 @@ export function cityMap({ ground, buildings }, position, rescue) {
       <p>${rescue.complete ? 'All nine spiderlings are home on the Downtown roof.' : 'Rescue the lost spiderlings · ' + rescue.found.length + ' / 9 &nbsp; · &nbsp; Select a district to travel'}</p>
       <div class="courses">${options}</div>
       <div class="maplinks"><button class="link" data-action="close-map">← &nbsp; Back</button>
-      <button class="link launch" data-action="travel-peak">Glide from beacon · 142 m ↗</button></div>
+      <button class="link launch" data-action="travel-wheel">Ferris wheel ↗</button>
+      <button class="link launch" data-action="travel-coaster">Coaster ↗</button>
+      <button class="link launch" data-action="travel-peak">Glide · 142 m ↗</button></div>
     </div>
     <div class="chart">
       <svg viewBox="-440 -440 880 880" aria-hidden="true">

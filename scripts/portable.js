@@ -11,6 +11,7 @@ const files = {
   'models/spider.glb': data('models/spider.glb', 'model/gltf-binary'),
   'models/crowns.glb': data('models/crowns.glb', 'model/gltf-binary'),
   'models/city.glb': data('models/city.glb', 'model/gltf-binary'),
+  'models/rides.glb': data('models/rides.glb', 'model/gltf-binary'),
   'models/harbor.glb': data('models/harbor.glb', 'model/gltf-binary'),
 }
 

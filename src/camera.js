@@ -65,7 +65,7 @@ export class Orbit {
 
     const pivot = p.p.clone()
     const up = new V(0, 1, 0).applyQuaternion(this.frame)
-    const raise = 0.1 + 0.72 * this.blend
+    const raise = 0.1 + (p.carrier?.name === 'Coaster' ? 1.4 : 0.72) * this.blend
     const liftHit = cast(p.boxes, p.p, up, raise, 0.11)
     pivot.addScaledVector(up, liftHit ? Math.max(0, liftHit.distance - 0.02) : raise)
     const behind = this.look.clone().negate()

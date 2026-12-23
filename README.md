@@ -95,8 +95,16 @@ The island spans 840 × 840 game metres, with 674 buildings and four new waterfr
 | Lantern Park | Hold sprint and tap jump at each set of gold stripes to clear five gaps across six rising terraces. |
 | Zenith Row | Launch from the 268 m crown, find Halo on the cyan arch or jump along seven staggered rooftops. |
 | Cloud Gardens | Fly between hanging gardens and drop into the pool below the shorter falls to find Fern. |
-| Carnival Pier | Zip to the wheel’s front axle tower for Peach, then run the coaster pylons. |
+| Carnival Pier | Zip to the wheel’s front axle tower for Peach, then catch a passing gondola or train. |
 | Ember Works | Rescue Cinder on the amber gantry and swing through the six gates above the canal. |
+
+### Riding at Carnival Pier
+
+In Open World, press **M** and use either shortcut below the district list. **R** returns you to that launch roof.
+
+- **Ferris wheel** points at the Sunwheel’s moving rim. Hold left mouse to swing or right mouse to zip. The rim, spokes, braces, support legs and 18 gondolas take webs. You can also fly through the spaces between them. Hold **E** while crawling to grip a narrow edge.
+- **Coaster** points down at the Peregrine track. Hold right mouse until you land, then stand on the rails. The train picks you up on its next pass. You can also zip straight onto a moving car. Boarding turns the spider toward the track and you can look around normally.
+- Press **Space** to jump with the ride’s momentum. **C** switches views even while riding. The HUD reports your speed over the ground, including motion from a ride.
 
 ## Races & Challenges
 
@@ -173,6 +181,7 @@ The original files were created with Blender 4.5.3 LTS through its Python module
 - [Spider source](blender/spider.blend) and [export notes](blender/spider.md). Eight legs use a hierarchy of hip, knee and ankle pivots. The runtime solves joint angles for alternating steps, jumps, swings and zips in `src/spider.js`. On a wall jump, the spider braces its feet against the surface, pushes off with the nearer legs and turns into the outgoing arc independently of the camera.
 - [City source](blender/city.blend) and [export notes](blender/city.md). The Blender kit supplies the rooftop reservoir, chiller, stairwell, clock, beacon, streetlamp, tree and taxi. Three.js instances these modules across the city and generates building shells, shopfronts, windows, street markings and skybridges.
 - [District rooftop source](blender/crowns.blend) and [export notes](blender/crowns.md). Nine original modules include a lighthouse, clock cupola, wheelhouse, Art Deco spire, pagoda, crystal spire, greenhouse dome, circus tent and kiln. The game instances them on 52 roofs. Their collision tiers are in `src/architecture.js`.
+- [Carnival Pier source](blender/rides.blend) and [export notes](blender/rides.md). The kit includes the enamel gondola, twin-seat coaster car and wheel’s sunburst hub. The game batches each model by material and shares one geometry across the moving copies. Retain the local axes and match any changes in size to the collision parts in `src/rides.js`.
 - [Harbor source](blender/harbor.blend) and [generator](blender/harbor.py). Keep the bottom-center pivots and the root names `QuayCrane`, `CargoRed`, `CargoTeal` and `CargoGold`. The loader instances each module separately, so they can stay spread out in the editable scene.
 
 To export manual edits, retain the root names, local pivots, object hierarchy and spider vertex colors. Export all objects to **glTF Binary** with **+Y Up**, materials and normals, without animation or compression. Replace the matching `.glb` in `public/models/`. Update collision sizes in `src/world.js` or `src/districts.js` if the kit's dimensions change. Run the build again to update the standalone file.
@@ -184,9 +193,10 @@ blender --background --factory-startup --python blender/spider.py
 blender --background --factory-startup --python blender/city.py
 blender --background --factory-startup --python blender/harbor.py
 blender --background --factory-startup --python blender/crowns.py
+blender --background --factory-startup --python blender/rides.py
 ```
 
-Alternatively, use a Python 3.11 environment with `bpy==4.5.3` installed and run `python blender/spider.py`, `python blender/city.py`, `python blender/harbor.py` and `python blender/crowns.py`.
+Alternatively, use a Python 3.11 environment with `bpy==4.5.3` installed and run each generator directly, for example `python blender/rides.py`.
 
 The menu uses [original generated key art](public/sunset.png) with the [prompt and provenance](blender/artwork.md), an original SVG wordmark and local Barlow fonts. Sound cues are synthesized with Web Audio. [Third-party notices](public/THIRD-PARTY.txt) include Three.js (MIT) and Barlow and Barlow Condensed (SIL OFL 1.1).
 
@@ -197,9 +207,10 @@ npm test
 npx playwright install chromium --only-shell
 npm run test:browser
 npm run test:night
+npm run test:rides
 ```
 
-For both browser suites, leave `npm run dev` running in another terminal or set `GAME_URL` to the preview URL or absolute file URL of the standalone game. The browser suite uses an isolated profile and writes screenshots to `output/browser/` and `output/flight-qa/`. The night suite completes all nine rescues, tests dives and pull-ups in both views, spends Dew on cosmetics, checks flight failure and recovery, shares an aerial best, verifies unlocks after a reload and checks the synth mix with an offline audio render. The `?manual` URL parameter freezes the normal animation clock for scripted input. The tests use `window.advanceTime(ms)` to step the same simulation and `window.render_game_to_text()` to inspect it.
+For the browser suites, leave `npm run dev` running in another terminal or set `GAME_URL` to the preview URL or absolute file URL of the standalone game. The browser suite uses an isolated profile and writes screenshots to `output/browser/` and `output/flight-qa/`. The night suite completes all nine rescues, tests dives and pull-ups in both views, spends Dew on cosmetics, checks flight failure and recovery, shares an aerial best, verifies unlocks after a reload and checks the synth mix with an offline audio render. The ride suite checks moving anchors, boarding, camera modes, release, jump and reset, with screenshots in `output/ride-qa/`. The `?manual` URL parameter freezes the normal animation clock for scripted input. The tests use `window.advanceTime(ms)` to step the same simulation and `window.render_game_to_text()` to inspect it.
 
 - `movement.js`, `collision.js` and `web.js` run fixed 120 Hz physics with swept collision volumes, a moving surface frame and unilateral rope tension. The short sweeps use a static spatial index. The camera uses separate clearance sweeps in `camera.js`.
 - `slingshot.js` checks both anchors and keeps the draw on the supporting surface. `combo.js` tracks linked moves and saves the best score. `moths.js` animates the swarm in one instanced draw and checks the spider's swept path for catches.
@@ -209,6 +220,7 @@ For both browser suites, leave `npm run dev` running in another terminal or set 
 - `surfaces.js` generates normal, roughness and metallic maps, painted wear, wet patches and close-range relief. `breeze.js` drives particles and tree motion on the GPU. `reflections.js` uses a 448 × 256 planar reflection near visible water, capped at 24 updates per second in motion and four when still.
 - `districts.js`, `viaduct.js` and `skypark.js` add the port, terraces, suspension bridge and rooftop walks. `map.js` draws the island from the same footprints the game uses for traversal.
 - `zenith.js`, `gardens.js`, `carnival.js` and `ember.js` define the four outer districts. `architecture.js` places climbable roof extensions and trim. `facades.js`, `streets.js` and `murals.js` paint the windows, shops and illuminated signs.
+- `rides.js` drives the wheel and train at the same fixed step as the spider. It sweeps rays against oriented boxes in the ride’s local coordinates. `rideArt.js` draws from the same transforms. `midway.js` paints ten original midway booths and entrance marquees. `roofArt.js` creates the district roof materials and stencils.
 - `glide.js` exchanges altitude and airspeed. `collection.js` handles unlocks, Dew and ownership. `species.js` adds new spider shapes. `wardrobe.js` and `studio.js` provide the live preview.
 - `courses.js` owns checkpoints, times and records. `daily.js` sets the calendar routes, `tide.js` defines the escape and renders the flood, and `ghost.js` animates a second copy of the rig. `looks.js` recolors the original spider's fur. `share.js` validates shared challenges.
 - `wings.js` stretches procedural silk between eight animated toes on the original Blender rig. `wake.js` trails the wingtips at speed. `flight.js` defines air currents and tests crossings of the actual ring plane. `hoops.js` shades the rings.
@@ -220,7 +232,7 @@ The Node suite drives each course in both views and checks ground, wall, roof, c
 ## Limits
 
 - The web wings are an arcade ability. Their tips are visual and can pass through a wall when flying close. Collisions use the spider’s body.
-- The spider and buildings use exaggerated game scale. Major surfaces use axis-aligned collision boxes. Rounded tanks, foliage, domes and sloped roofs use approximate collision boxes. The moving carnival rides, thin bridge cables, crane rigging and decorative trim are visual details. Aim at the towers, beams or decks for web anchors. Individual feet can overhang a sharp corner while the body remains supported.
+- The spider and buildings use exaggerated game scale. Major surfaces use axis-aligned collision boxes. Rounded tanks, foliage, domes and sloped roofs use approximate collision boxes. Carnival Pier uses oriented collision boxes for the rides. The track is a continuous strip across both rails. The cars, gondolas and beams have simplified silhouettes. Fine trim, bulbs, individual restraints, thin bridge cables and crane rigging are decorative. A squeeze between solid moving and fixed parts can return you to your launch roof. Individual feet can overhang a sharp corner while the body remains supported.
 - The camera pulls close and hides the body when obstructed or aimed steeply away from a surface. Reduced tilt softens rotation but wall and ceiling transitions still change the view.
 - Local bounce light and wet street reflections depend on what the camera sees. Off-screen buildings can disappear from puddles. The bay uses a separate mirrored view. Narrow objects and animated foliage can differ slightly from their cached shadows.
 - The city has a fixed boundary. Crossing it or falling out returns you to a safe point. Web lines run straight to their anchors and do not wrap around intervening buildings.
