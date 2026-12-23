@@ -555,3 +555,72 @@ input[type='checkbox'] {
     max-width: 90vw;
   }
 }
+
+.atlas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100vw - 2 * var(--left));
+  margin: auto 0;
+}
+.atlas .panel {
+  width: min(38vw, 68vh, 610px);
+}
+.atlas .course {
+  padding-right: 1.1em;
+}
+.chart {
+  width: min(39vw, 72vh, 700px);
+  aspect-ratio: 1;
+  position: relative;
+  background: linear-gradient(135deg, #25647a, #272747);
+  border: 1px solid #a6d4e677;
+  border-radius: 8px;
+  font: italic 800 clamp(16px, 1.55vw, 34px) var(--display);
+}
+.chart svg {
+  width: 100%;
+  height: 100%;
+}
+.chart button,
+.chart i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--gold);
+  color: var(--night);
+  width: 1.8em;
+  height: 1.8em;
+  box-shadow: 0 2px 9px #0b101880;
+}
+.chart button:hover,
+.chart button:focus-visible {
+  background: #fffaf1;
+}
+.chart i {
+  background: transparent;
+  width: 2.3em;
+  height: 2.3em;
+  border: 0.15em solid #67ffdc;
+  pointer-events: none;
+}
+.legend {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.55em);
+  letter-spacing: 0.04em;
+  color: #67ffdc;
+  text-transform: uppercase;
+  font-size: 0.8em;
+}
+.legend::before {
+  content: '';
+  display: inline-block;
+  margin-right: 0.5em;
+  width: 0.55em;
+  aspect-ratio: 1;
+  border: 0.15em solid currentColor;
+  border-radius: 50%;
+}

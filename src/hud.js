@@ -16,8 +16,8 @@ const hints = [
   '<kbd>Space</kbd> Jump or kick off a wall &nbsp; · &nbsp; Hold <kbd>E</kbd> to climb',
   'Hold <kbd>Shift</kbd> + <kbd>Space</kbd> while moving to chain jumps and build speed',
   'Aim high at a gold reticle &nbsp; · &nbsp; Hold <kbd>Left click</kbd> to swing',
-  '<kbd>Right click</kbd> Zip to a surface &nbsp; · &nbsp; Click again to cancel',
-  'Keep sprinting through a zip to carry speed &nbsp; · &nbsp; Let go to stick the landing',
+  'Hold <kbd>Right mouse</kbd> to zip &nbsp; · &nbsp; Release to fly with your momentum',
+  'Hold the zip until you arrive to grip the surface &nbsp; · &nbsp; Sprint to keep moving',
   'Sprint to vault low obstacles &nbsp; · &nbsp; Hold <kbd>E</kbd> to wrap over roof edges',
   '<kbd>C</kbd> Switch view &nbsp; <kbd>R</kbd> Reset &nbsp; <kbd>Esc</kbd> Pause',
 ]
@@ -66,7 +66,8 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback) {
     $('#progress').textContent = run.index + ' / ' + run.course.gates.length
     timer.innerHTML = icon('timer') + clock(run.time)
     if (remaining > 0) tip = run.course.description
-    else if (run.course.type === 'Precision') tip = '<kbd>Right click</kbd> Zip into the gold target'
+    else if (run.course.type === 'Precision')
+      tip = 'Hold <kbd>Right mouse</kbd> until you reach the gold target'
     const point = g.center
       .clone()
       .addScaledVector(g.respawn.up, run.course.type === 'Precision' ? 0 : g.radius * 0.47)

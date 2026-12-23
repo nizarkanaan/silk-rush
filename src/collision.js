@@ -7,11 +7,20 @@ const EPS = 1e-6
 // Sweep a point against boxes expanded by the requested clearance. Rays on
 // a face may slide tangentially or leave it without colliding with that face.
 export function cast(boxes, origin, direction, limit, padding = 0) {
+  // Most sweeps travel only a fraction of a metre. Reject entire blocks
+  // outside the horizontal extent of this segment before the slab test.
+  const endX = origin.x + direction.x * limit,
+    endZ = origin.z + direction.z * limit
+  const minX = Math.min(origin.x, endX) - padding - EPS,
+    maxX = Math.max(origin.x, endX) + padding + EPS
+  const minZ = Math.min(origin.z, endZ) - padding - EPS,
+    maxZ = Math.max(origin.z, endZ) + padding + EPS
   let dist = limit,
     normalAxis,
     sign,
     box
   boxesLoop: for (const b of boxes) {
+    if (b.min.x > maxX || b.max.x < minX || b.min.z > maxZ || b.max.z < minZ) continue
     let enter = -Infinity,
       exit = dist,
       a,

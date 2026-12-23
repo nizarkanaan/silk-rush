@@ -1,5 +1,8 @@
 import { asset } from './assets.js'
 import { rooftopPigeons } from './pigeons.js'
+import { viaductLayout, viaductScene } from './viaduct.js'
+import { skyparkLayout, skyparkScene } from './skypark.js'
+import { quayLayout, parkLayout, parkScene } from './districts.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -59,10 +62,21 @@ export function cityLayout() {
         break
     }
   }
-  solid(0, -8, 0, 240, 8, 240)
-  function tower(x, z, w, d, h, style) {
+  // Break up the island at the two waterfronts. Holes here are open water,
+  // with no hidden street to land on or attach a web to.
+  const ground = []
+  function land(x, z, w, d, dock = false) {
+    solid(x, -8, z, w, 8, d)
+    ground.push({ x, z, w, d, dock })
+  }
+  land(0, 0, 240, 420)
+  for (const x of [-165, 165]) for (const z of [-150, 150]) land(x, z, 90, 120)
+  function building(x, z, w, d, h, style) {
     buildings.push({ x, z, w, d, h, style })
     solid(x, 0, z, w, h, d)
+  }
+  function tower(x, z, w, d, h, style) {
+    building(x, z, w, d, h, style)
     if (x === 15 && z === -15) {
       place('Beacon', 8.9, h, -21)
       place('Clock', x, 34, -5)
@@ -114,7 +128,33 @@ export function cityLayout() {
     bridges.push({ x, y, z })
     solid(x, y, z, 10, 1, 6)
   }
-  return { boxes, buildings, modules, bridges }
+  // Preserve downtown's original random stream and all four race routes.
+  for (let x = -195; x <= 195; x += 30)
+    for (let z = -195; z <= 195; z += 30) {
+      if (Math.abs(x) < 120 && Math.abs(z) < 120) continue
+      if (Math.abs(x) > 120 && Math.abs(z) < 90) continue
+      if (Math.abs(x) < 60 && z < -120) continue
+      if (Math.abs(x) < 90 && z === 165) continue
+      if (x === -165 && Math.abs(z) === 105) {
+        building(x, z, 24, 30, 14, 4)
+        continue
+      }
+      const h =
+        z < -120
+          ? 24 + Math.floor(rand() * 33)
+          : z > 120
+            ? 9 + Math.floor(rand() * 17)
+            : 12 + Math.floor(rand() * 23)
+      tower(x, z, 20, 20, h, Math.floor(rand() * 6))
+      if (rand() < 0.6) place('Laurel', x - 11, 0, z + 6)
+      if (rand() < 0.42) place('Lamp', x + 6, 0, z - 11)
+    }
+  viaductLayout(solid)
+  skyparkLayout({ solid, building, place })
+  const harbor = {}
+  quayLayout({ solid, building, land, harbor })
+  parkLayout({ solid, building, place })
+  return { boxes, buildings, modules, bridges, ground, harbor }
 }
 
 function context(w, h = w) {
@@ -325,7 +365,7 @@ function storefronts() {
 }
 
 // Batch architectural faces by material. Vertex tint suggests cooler shadow at street level.
-function architecture(scene, { buildings, bridges }) {
+function architecture(scene, { buildings, bridges, ground }) {
   const batches = new Map()
   const walls = palettes.map((_, i) => facade(i))
   const roof = roofSurface(),
@@ -355,14 +395,21 @@ function architecture(scene, { buildings, bridges }) {
     }
     draw(g.translate(x, y, z), mat)
   }
-  plane(street, 0, 0, 0, 240, 240, 8, 8)
+  for (const { x, z, w, d, dock } of ground) {
+    plane(dock ? roof : street, x, 0, z, w, d, w / (dock ? 12 : 30), d / (dock ? 12 : 30))
+    for (const s of [-1, 1]) {
+      beam(dark, x + s * (w / 2 - 0.15), -1.1, z, 0.3, 2.17, d)
+      beam(dark, x, -1.1, z + s * (d / 2 - 0.15), w, 2.17, 0.3)
+      if (dock) beam(gold, x + s * (w / 2 - 0.22), 0.013, z, 0.25, 0.02, d)
+    }
+  }
   for (const { x, z, w, d, h, style } of buildings) {
     const mat = walls[style]
     const v = Math.max(1, Math.round(h / 3)) / 12
-    plane(mat, x, h / 2, z + d / 2, w, h, w === 20 ? 1 : 0.5, v, 0)
-    plane(mat, x, h / 2, z - d / 2, w, h, w === 20 ? 1 : 0.5, v, Math.PI)
-    plane(mat, x + w / 2, h / 2, z, d, h, d === 20 ? 1 : 0.5, v, Math.PI / 2)
-    plane(mat, x - w / 2, h / 2, z, d, h, d === 20 ? 1 : 0.5, v, -Math.PI / 2)
+    plane(mat, x, h / 2, z + d / 2, w, h, w >= 16 ? 1 : 0.5, v, 0)
+    plane(mat, x, h / 2, z - d / 2, w, h, w >= 16 ? 1 : 0.5, v, Math.PI)
+    plane(mat, x + w / 2, h / 2, z, d, h, d >= 16 ? 1 : 0.5, v, Math.PI / 2)
+    plane(mat, x - w / 2, h / 2, z, d, h, d >= 16 ? 1 : 0.5, v, -Math.PI / 2)
     if (d === 20 && w === 20) {
       const sign = style % 2 ? -1 : 1
       plane(shop, x, 1.68, z + sign * 10.024, 15.3, 3.32, 1, 0.25, sign === 1 ? 0 : Math.PI, (style % 4) / 4)
@@ -425,6 +472,7 @@ function installKit(scene, kit, modules) {
     const size = new T.Box3().setFromObject(root).getSize(new T.Vector3())
     if (name !== 'Clock') {
       for (const { x, y, z } of instances) {
+        if (name === 'QuayCrane' || (name.startsWith('Cargo') && y > 0)) continue
         contacts.push(
           new T.PlaneGeometry(size.x * 1.65, size.z * 1.65).rotateX(-Math.PI / 2).translate(x, y + 0.009, z),
         )
@@ -503,13 +551,20 @@ function flock(scene) {
 
 export async function createWorld(scene) {
   const layout = cityLayout()
-  const kit = await new GLTFLoader().loadAsync(asset('models/city.glb'))
+  const [kit, harbor] = await Promise.all(
+    ['city', 'harbor'].map((name) => new GLTFLoader().loadAsync(asset('models/' + name + '.glb'))),
+  )
   architecture(scene, layout)
   installKit(scene, kit.scene, layout.modules)
+  installKit(scene, harbor.scene, layout.harbor)
+  viaductScene(scene)
+  skyparkScene(scene)
+  parkScene(scene)
   const overhead = flock(scene)
   const perched = rooftopPigeons(scene)
   return {
     boxes: layout.boxes,
+    map: { ground: layout.ground, buildings: layout.buildings },
     update(dt, position) {
       overhead(dt)
       perched(dt, position)

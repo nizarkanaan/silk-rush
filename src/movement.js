@@ -7,6 +7,7 @@ export const HOME = { position: new V(11, 18.3, 7.8), forward: new V(-0.61, 0, -
 export const STEP = 1 / 120
 export const SPRINT = 16
 export const MAX_RUN = 31
+const ZIP_SPEED = 44
 
 export class Crawler {
   constructor(boxes) {
@@ -89,12 +90,14 @@ export class Crawler {
     return true
   }
 
+  release(kind) {
+    if (!this.web || this.web.kind !== kind) return false
+    this.web = null
+    return true
+  }
+
   toggle() {
-    if (this.web) {
-      this.web = null
-      this.v.clampLength(0, MAX_RUN)
-      return 'Web released'
-    }
+    if (this.release(this.web?.kind)) return 'Web released'
     if (this.wall) {
       const grab = cast(this.boxes, this.p, this.wall.normal.clone().negate(), 1.35, RADIUS)
       if (grab) {
@@ -136,8 +139,10 @@ export class Crawler {
     if (running) {
       // Roll part of an impact into the next stride. In particular, a head-on
       // wall catch should lead straight into a climb instead of killing speed.
-      const carry = zip ? Math.max(21, this.web.entrySpeed) : Math.max(this.v.length(), speed * 0.87)
-      this.v.copy(this.direction(input)).multiplyScalar(Math.min(MAX_RUN, carry))
+      const carry = zip
+        ? Math.min(ZIP_SPEED, Math.max(21, this.web.entrySpeed))
+        : Math.max(this.v.length(), Math.min(MAX_RUN, speed * 0.87))
+      this.v.copy(this.direction(input)).multiplyScalar(carry)
     } else if (zip) this.v.set(0, 0, 0)
     else this.v.clampLength(0, MAX_RUN)
     if (speed > 8) this.action = 'land'
@@ -179,7 +184,7 @@ export class Crawler {
     const pace = this.v.length()
     const running = sprint && this.v.dot(wish) > 0
     // Keep earned speed around bends. Releasing movement or reversing brakes.
-    const speed = sprint ? Math.max(SPRINT, running ? pace - dt * 0.8 : 0) : 7.5
+    const speed = sprint ? Math.max(SPRINT, running ? pace - dt * (pace > MAX_RUN ? 4 : 0.8) : 0) : 7.5
     const acceleration = wish.lengthSq() ? 79 : 130
     this.v.add(
       wish
@@ -274,18 +279,21 @@ export class Crawler {
     if (zip) {
       const delta = this.web.target.clone().sub(this.p)
       distance = delta.length()
-      this.v.copy(delta).setLength(Math.min(44, distance / dt))
+      this.v.copy(delta).setLength(Math.min(ZIP_SPEED, distance / dt))
     } else if (this.web) swing(this, wish, dt)
     else {
       this.v.y = Math.max(-42, this.v.y - 25 * dt)
       // Give the kick time to separate from the wall even with W held.
-      if (this.grace > 0 && !this.launchNormal.y && wish.dot(this.launchNormal) < -0.1)
-        wish.set(0, 0, 0)
+      if (this.grace > 0 && !this.launchNormal.y && wish.dot(this.launchNormal) < -0.1) wish.set(0, 0, 0)
       const horizontal = new V(this.v.x, 0, this.v.z)
       const speed = horizontal.length()
       if (input.sprint && wish.lengthSq()) {
         // Steer the existing velocity rather than adding speed by strafing.
-        const next = Math.min(MAX_RUN, speed + (speed < SPRINT ? 30 : 3.6) * dt)
+        // Released silk can carry more horizontal speed than a running jump.
+        const next =
+          speed > MAX_RUN
+            ? Math.max(MAX_RUN, speed - 3.5 * dt)
+            : Math.min(MAX_RUN, speed + (speed < SPRINT ? 30 : 3.6) * dt)
         if (speed && horizontal.dot(wish) > 0) {
           horizontal.lerp(wish.clone().multiplyScalar(speed), 3.7 * dt).setLength(next)
         } else horizontal.addScaledVector(wish, 30 * dt).clampLength(0, next)
@@ -358,6 +366,6 @@ export class Crawler {
   }
 
   get outside() {
-    return !(Math.abs(this.p.x) < 118 && Math.abs(this.p.z) < 118 && this.p.y > -4 && this.p.y < 125)
+    return !(Math.abs(this.p.x) < 209 && Math.abs(this.p.z) < 209 && this.p.y > -1.25 && this.p.y < 155)
   }
 }

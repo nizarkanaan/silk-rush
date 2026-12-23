@@ -6,7 +6,7 @@ import { horizon } from './horizon.js'
 import { RADIUS } from './collision.js'
 
 function sunset(scene) {
-  scene.fog = new T.Fog(0xd79cac, 42, 158)
+  scene.fog = new T.Fog(0xd79cac, 45, 184)
   const sky = new T.Mesh(
     new T.SphereGeometry(280, 48, 24),
     new T.ShaderMaterial({
@@ -41,10 +41,10 @@ function sunset(scene) {
   )
   scene.add(sky, new T.HemisphereLight(0xffefff, 0xb4a0c2, 1.65))
   const sun = new T.DirectionalLight(0xffd1a4, 2.5)
-  sun.position.set(-68, 48, -95)
+  sun.position.set(-68, 48, -95).multiplyScalar(3.2)
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
-  Object.assign(sun.shadow.camera, { left: -123, right: 123, top: 110, bottom: -110, near: 0.1, far: 310 })
+  sun.shadow.mapSize.set(3072, 3072)
+  Object.assign(sun.shadow.camera, { left: -296, right: 296, top: 202, bottom: -130, near: 0.1, far: 755 })
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = 0.08
   sun.shadow.bias = -0.00025
@@ -150,7 +150,7 @@ export async function buildStage(canvas) {
     const cam = rig.camera
     sky.position.copy(cam.position)
     sky.material.uniforms.drift.value += dt * 0.025
-    skyline(cam)
+    skyline(cam, dt)
     const rot = basis(p.facing, p.n)
     spider.root.position.copy(p.p).addScaledVector(p.n, -RADIUS + 0.012)
     spider.root.quaternion.slerp(rot, 1 - Math.exp(-dt * 30))
@@ -190,5 +190,5 @@ export async function buildStage(canvas) {
     world.update(dt, p.p)
     renderer.render(scene, cam)
   }
-  return { boxes: world.boxes, draw, resize }
+  return { boxes: world.boxes, map: world.map, draw, resize }
 }

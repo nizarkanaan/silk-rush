@@ -44,7 +44,7 @@ export const courses = [
     id: 'skyline',
     name: 'Skyline Sprint',
     type: 'Race',
-    description: 'Jump between rooftops. Hold E for tall walls or right-click to zip.',
+    description: 'Jump between rooftops. Hold E to climb or hold right mouse to zip.',
     gold: 22,
     ...route(3.6, [
       [45, 28.3, 15],
@@ -74,7 +74,7 @@ export const courses = [
     id: 'switchback',
     name: 'Silk Switchback',
     type: 'Precision',
-    description: 'Right-click to zip into each target. Only zip landings count.',
+    description: 'Hold right mouse until you reach each target. Only zip landings count.',
     gold: 12,
     ...route(1.95, [
       [30, 0.3, -45],

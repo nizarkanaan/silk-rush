@@ -10,6 +10,7 @@ const files = {
   'silk-rush.svg': data('silk-rush.svg', 'image/svg+xml'),
   'models/spider.glb': data('models/spider.glb', 'model/gltf-binary'),
   'models/city.glb': data('models/city.glb', 'model/gltf-binary'),
+  'models/harbor.glb': data('models/harbor.glb', 'model/gltf-binary'),
 }
 
 const { output } = await build({

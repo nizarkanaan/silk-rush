@@ -1,6 +1,7 @@
 import { asset } from './assets.js'
 import { icon } from './icons.js'
 import { courses, readBest } from './courses.js'
+import { cityMap } from './map.js'
 
 export const $ = (selector) => document.querySelector(selector)
 export function clock(n) {
@@ -25,8 +26,9 @@ const controls = [
   ['Shift + Space', 'Hold while moving to chain jumps'],
   ['E', 'Hold to climb · Tap to grab or detach'],
   ['Left mouse', 'Hold to swing, release to fly'],
-  ['Right mouse', 'Zip to anchor or cancel'],
+  ['Right mouse', 'Hold to zip, release to coast'],
   ['C', 'Switch camera'],
+  ['M', 'Open World map and quick travel'],
   ['R', 'Return to safe point'],
   ['Esc', 'Pause or resume'],
   ['F', 'Toggle fullscreen'],
@@ -47,11 +49,12 @@ export function tools(options) {
   )
 }
 
-export function show(page, run, options, previous) {
+export function show(page, run, options, previous, map, position) {
   const screen = $('#screen')
   const game = ['playing', 'countdown'].includes(page)
   const backdrop =
-    ['pause', 'result'].includes(page) || (previous === 'pause' && ['settings', 'controls'].includes(page))
+    ['pause', 'result', 'map'].includes(page) ||
+    (previous === 'pause' && ['settings', 'controls'].includes(page))
   $('#art').hidden = game || backdrop
   $('#hud').hidden = !game
   $('#tools').hidden = game
@@ -61,12 +64,13 @@ export function show(page, run, options, previous) {
     screen.innerHTML = ''
     $('#mode').innerHTML = run
       ? `${icon('flag')}<span>${run.course.name}</span><b id="progress"></b>`
-      : icon('globe') + 'Open World'
+      : icon('globe') + 'Open World <b>M · Map</b>'
     $('#clock').hidden = !run
     $('#marker').hidden = !run
     return
   }
   const panel = (heading, html) => `<div class="panel"><h1>${heading}</h1>${html}</div>`
+  if (page === 'map') screen.innerHTML = cityMap(map, position)
   if (page === 'home')
     screen.innerHTML = `<div class="mainMenu">
     <img class="logo" src="${asset('silk-rush.svg')}" alt="Silk Rush">
@@ -119,7 +123,7 @@ export function show(page, run, options, previous) {
       'Paused',
       `<div class="stack">
     ${button('resume', 'play', 'Resume', true)}
-    ${run ? restart + button('races', 'flag', 'Change course') : button('reset', 'reset', 'Respawn')}
+    ${run ? restart + button('races', 'flag', 'Change course') : button('map', 'globe', 'City map') + button('reset', 'reset', 'Respawn')}
     ${home}${links}</div>`,
     )
   if (page === 'result')

@@ -1,6 +1,6 @@
 # Silk Rush
 
-Play a gold-striped jumping spider in a compact sunset city. Climb Chime Tower, race across rooftops, or swing through the streets beneath the skybridges.
+Play a gold-striped jumping spider in a sunset city. Climb Chime Tower, race across rooftops, swing between bridge towers or zip over the water from a cargo crane.
 
 ## Play
 
@@ -8,12 +8,14 @@ Play a gold-striped jumping spider in a compact sunset city. Climb Chime Tower, 
 
 Select **Open World** for untimed practice. From the starting roof, sprint forward with **W + Shift**, jump near the edge, then tap **Space** again as you reach the building across the street. You'll kick up and away while keeping your aim level.
 
-**Wall jumps and climbing** use separate inputs. Running into a wall leaves the camera upright. Hit it at an angle to slide along it. Tap **Space** just before impact, during contact or within about a quarter second after contact to kick away. Hold **E** on approach or tap it against the wall to start climbing. A deliberate right-click zip also grips its target. Once attached, continue with **W** or tap **E** to detach.
+**Wall jumps and climbing** use separate inputs. Running into a wall leaves the camera upright. Hit it at an angle to slide along it. Tap **Space** just before impact, during contact or within about a quarter second after contact to kick away. Hold **E** on approach or tap it against the wall to start climbing. Once attached, continue with **W** or tap **E** to detach.
+
+**Hold the right mouse button** to zip toward a gold reticle. Release it in flight to let go of the web and coast at your current velocity. Aim a little above your destination to allow for gravity. Hold all the way to the anchor to grip the surface. For a precise stop, let go of the movement keys before arrival.
 
 **For a fast parkour line**, hold **W + Shift** as you zip, then hold **Space** as you reach the roof. The spider carries speed up the wall and springs across the rooftops. Keep all three keys down to chain jumps on level surfaces. A straight sprint starts at 16 m/s and linked jumps build up to 31 m/s. The gold meter shows travel speed along a surface or across a gap. A free fall alone doesn't fill it.
 
 - Sprint into low obstacles like parked taxis to vault them automatically. Moving off a roof carries you into the air. Hold **E** to wrap down the edge. A jump pressed just after leaving a roof or just before landing still works.
-- Keep moving with **Shift** held through a swing release, landing or zip to keep your momentum. Release movement before a zip lands for a precise stop. Tap **Space** on a wall to kick away.
+- Keep moving with **Shift** held through a swing release, landing or zip to keep your momentum. An early zip release can carry you beyond sprint speed. Tap **Space** on a wall to kick away.
 
 For a long swing, approach a roof edge at speed. Aim high and slightly to one side, hold the left mouse button, steer into the arc and release to carry your speed. The web reels in while you swing. A **gold reticle** means the spider has a clear shot within 56 game metres. White means no valid shot. A mint reticle shows an active web. The sky, water and distant skyline are scenery.
 
@@ -26,13 +28,26 @@ For a long swing, approach a roof edge at speed. Aim high and slightly to one si
 | Shift + Space | Hold while moving to chain jumps and build speed |
 | E | Hold to climb or wrap over an edge. Tap at a wall to grab, or tap while attached to detach |
 | Left mouse | Hold to swing, release to fly |
-| Right mouse | Zip to the selected anchor. Click again to cancel in flight |
+| Right mouse | Hold to zip. Release to coast or hold through arrival to attach |
 | C | Switch between first and third person |
-| R | Return to the starting roof or the last cleared checkpoint |
+| M | Open or close the city map in Open World |
+| R | Return to the selected district's starting roof or the last cleared checkpoint |
 | Esc | Pause, resume or go back |
 | F | Toggle fullscreen |
 
 Selecting a mode requests pointer lock. If the browser declines, **middle-drag** or use the **arrow keys** to look. Left and right clicks still operate both webs. Losing focus or mouse capture pauses play. Use Settings for look sensitivity, reduced camera tilt, sound effects and movement tips. Reduced tilt also disables the field-of-view change at speed.
+
+## Exploring the city
+
+The island spans 420 × 420 game metres, including two waterfronts. Press **M** in Open World or use **City map** in the pause menu. The mint ring shows where you are. Choose a name or numbered pin to travel there and set your respawn point. The districts are also connected on foot. Quick travel is disabled in timed events.
+
+| District | Try this |
+| --- | --- |
+| Downtown | Jump across the street and kick off the wall, or climb under a skybridge. |
+| Sunburst Bridge | Aim at the lower crossbar and release the zip early to swing over the bay. The bridge deck is 180 m long. |
+| Copper Quay | Use the cargo stacks to reach the crane cabin. Cross the 32 m high boom and drop onto the suspended load. |
+| Crown Heights | Follow the illuminated skywalks, then climb one of the twin crowns to its 86 m peak. |
+| Lantern Park | Hold sprint and tap jump at each set of gold stripes to clear five gaps across six rising terraces. |
 
 ## Races & Challenges
 
@@ -43,7 +58,7 @@ Choose a route and wait for the three-second countdown. Pass the gold checkpoint
 | Underpass Loop | Six gates at street level, with left turns around the block | 12 s |
 | Skyline Sprint | Six rooftop crossings. Sprint and jump, holding E for the taller landings | 22 s |
 | Chime Tower | Hold W + Shift + E to climb the clock face through three gates and finish on the roof | 5 s |
-| Silk Switchback | Zip between opposite walls. Only a zip landing inside each of the five targets counts | 12 s |
+| Silk Switchback | Hold right mouse through each landing and release between targets. Only a completed zip into each target counts | 12 s |
 
 Each course's fastest time doubles as its completion record. Times and settings use localStorage. They stay in the same browser profile and origin. Private browsing, blocked storage or moving a standalone file may prevent persistence. No accounts, backend, external APIs or paid services are required.
 
@@ -71,17 +86,19 @@ The original files were created with Blender 4.5.3 LTS through its Python module
 
 - [Spider source](blender/spider.blend) and [export notes](blender/spider.md). Eight legs use a hierarchy of hip, knee and ankle pivots. The runtime solves joint angles for alternating steps and poses for jumping, swinging and zipping in `src/spider.js`.
 - [City source](blender/city.blend) and [export notes](blender/city.md). The Blender kit supplies the rooftop reservoir, chiller, stairwell, clock, beacon, streetlamp, tree and taxi. Three.js instances these modules across the city and generates building shells, shopfronts, windows, street markings and skybridges.
+- [Harbor source](blender/harbor.blend) and [generator](blender/harbor.py). Keep the bottom-center pivots and the root names `QuayCrane`, `CargoRed`, `CargoTeal` and `CargoGold`. The loader instances each module separately, so they can stay spread out in the editable scene.
 
-To export manual edits, retain the root names, local pivots, object hierarchy and spider vertex colors. Export all objects to **glTF Binary** with **+Y Up**, materials and normals, without animation or compression. Replace the corresponding `public/models/spider.glb` or `public/models/city.glb`. Update collision sizes in `src/world.js` for changes to the kit's dimensions. Run the build again to update the standalone file.
+To export manual edits, retain the root names, local pivots, object hierarchy and spider vertex colors. Export all objects to **glTF Binary** with **+Y Up**, materials and normals, without animation or compression. Replace the matching `.glb` in `public/models/`. Update collision sizes in `src/world.js` or `src/districts.js` if the kit's dimensions change. Run the build again to update the standalone file.
 
 To recreate the original scenes and exports from scratch, run the following from the project root. **These scripts overwrite their matching .blend and .glb files.** Save manual edits separately first.
 
 ```sh
 blender --background --factory-startup --python blender/spider.py
 blender --background --factory-startup --python blender/city.py
+blender --background --factory-startup --python blender/harbor.py
 ```
 
-Alternatively, use a Python 3.11 environment with `bpy==4.5.3` installed and run `python blender/spider.py` and `python blender/city.py`.
+Alternatively, use a Python 3.11 environment with `bpy==4.5.3` installed and run `python blender/spider.py`, `python blender/city.py` and `python blender/harbor.py`.
 
 The menu uses [original generated key art](public/sunset.png) with the [prompt and provenance](blender/artwork.md), an original SVG wordmark and local Barlow fonts. Sound cues are synthesized with Web Audio. [Third-party notices](public/THIRD-PARTY.txt) include Three.js (MIT) and Barlow and Barlow Condensed (SIL OFL 1.1).
 
@@ -97,13 +114,14 @@ For the last command, leave `npm run dev` running in another terminal or set `GA
 
 - `movement.js`, `collision.js` and `web.js` run fixed 120 Hz physics with swept collision volumes, a moving surface frame and unilateral rope tension. The camera uses separate clearance sweeps in `camera.js`.
 - `stage.js`, `world.js`, `horizon.js` and `spider.js` render the scene. The engine batches architecture, instances repeated modules, caches a static shadow map and uses a contact shadow under the moving spider. `pigeons.js` animates the rooftop birds in one instanced draw.
+- `districts.js`, `viaduct.js` and `skypark.js` add the port, terraces, suspension bridge and rooftop walks. `map.js` draws the island from the same footprints the game uses for traversal.
 - `courses.js` owns checkpoints, times and records. `main.js` coordinates input, pause, reset and the frame loop. `screens.js` and `hud.js` handle menus and gameplay feedback.
 
 The Node suite drives each course in both views and checks ground, wall, roof, ceiling and corner transitions, camera clearance, chained jumps, vaults, wall runs, swing tension, release, zip, resets, invalid shots and storage. Playwright exercises both game modes, camera changes, parkour input, mouse buttons, all four finishes and persistence after reload.
 
 ## Limits
 
-- The spider and buildings use exaggerated game scale. Major surfaces use axis-aligned collision boxes. Rounded tanks, foliage and decorative trim are approximations. Individual feet can overhang a sharp corner while the body remains supported.
+- The spider and buildings use exaggerated game scale. Major surfaces use axis-aligned collision boxes. Rounded tanks and foliage are approximations. Thin bridge cables, crane rigging and decorative trim are visual details. Aim at the towers, beams or decks for web anchors. Individual feet can overhang a sharp corner while the body remains supported.
 - The camera pulls close and hides the body when obstructed or aimed steeply away from a surface. Reduced tilt softens rotation but wall and ceiling transitions still change the view.
 - The city has a fixed boundary. Crossing it or falling out returns you to a safe point. Web lines pull directly to one anchor and do not wrap around intervening buildings.
 - Automated browser checks exercised Chromium's fallback controls because the test browser denied native pointer lock. Native captured mouse movement still needs a manual check in a browser that grants it.

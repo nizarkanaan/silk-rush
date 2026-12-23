@@ -48,8 +48,9 @@ const look = async (dx, dy = 0) => {
   await page.locator('canvas').dispatchEvent('mousemove', { movementX: dx, movementY: dy, buttons: 4 })
   await wait(350)
 }
-const zip = async () => {
+const zip = async (ms) => {
   await page.mouse.down({ button: 'right' })
+  await wait(ms)
   await page.mouse.up({ button: 'right' })
 }
 
@@ -66,15 +67,20 @@ async function explore() {
   assert.equal((await state()).player.web, null)
   assert.ok(!(await state()).player.grounded)
   await key('r')
-  await zip()
+  await page.mouse.down({ button: 'right' })
   await wait(200)
   assert.equal((await state()).player.web, 'zip')
   await shot('zipping')
-  await zip()
-  assert.equal((await state()).player.web, null)
+  const launch = (await state()).player
+  await page.mouse.up({ button: 'right' })
+  const free = (await state()).player
+  assert.equal(free.web, null)
+  assert.deepEqual(free.velocity, launch.velocity)
+  await wait(60)
+  assert.ok((await state()).player.speed > 42)
+  await shot('zip-release')
   await key('r')
-  await zip()
-  await wait(900)
+  await zip(900)
   assert.equal((await state()).player.normal[0], 1)
   await shot('wall')
   await key('c')
@@ -86,8 +92,7 @@ async function explore() {
   assert.ok(!(await state()).player.grounded)
   await key('r')
   await look(0, -600)
-  await zip()
-  await wait(90)
+  await zip(90)
   assert.equal((await state()).player.web, null)
   assert.match((await state()).message, /Aim at a surface|Out of range/)
   await shot('sky')
@@ -134,6 +139,29 @@ async function explore() {
   await sprint(false)
   await wait(300)
   assert.equal((await state()).player.pace, 0)
+  await key('r')
+  await page.mouse.down({ button: 'right' })
+  await wait(125)
+  await key('m')
+  await page.mouse.up({ button: 'right' })
+  assert.equal((await state()).player.web, null)
+  assert.equal((await state()).page, 'map')
+  await shot('map')
+  for (const [i, name] of ['bridge', 'harbor', 'heights', 'park', 'downtown'].entries()) {
+    if (i) await key('m')
+    const target = (i + 1) % 5
+    const parent = i % 2 ? '.chart' : '.atlas .panel'
+    await page.locator(parent + ' [data-action=travel-' + target + ']').click()
+    await wait(1500)
+    const spawn = await state()
+    assert.equal(spawn.page, 'playing')
+    assert.ok(spawn.player.grounded && Array.isArray(spawn.aim), name)
+    await shot(name)
+    await zip(1500)
+    assert.ok((await state()).player.grounded)
+    await key('r')
+    assert.deepEqual((await state()).player.position, spawn.player.position)
+  }
   await key('Escape')
   await shot('pause')
   assert.equal((await state()).page, 'pause')
@@ -144,6 +172,8 @@ async function explore() {
 
 async function tower() {
   await enter('race-2')
+  await key('m')
+  assert.equal((await state()).page, 'countdown')
   await wait(420)
   await shot('countdown')
   await sprint(true)
@@ -188,8 +218,7 @@ async function switchback() {
       const heading = Math.atan2(-player.forward[2] * player.normal[0], player.forward[1])
       await look(Math.round((yaw - heading) / 0.00245), Math.round((camera.pitch - pitch) / 0.00245))
     }
-    await zip()
-    await wait(820)
+    await zip(820)
     assert.equal((await state()).challenge.cleared, i + 1)
   }
   assert.equal((await state()).page, 'result')

@@ -76,6 +76,24 @@ test('no sky, range or occluded anchors, swing/release retains velocity, zip lan
   assert.ok(!p.outside)
 })
 
+test('releasing a held zip preserves its velocity, even while steering at a sprint', () => {
+  for (const input of [idle, sprint]) {
+    const p = new Crawler(boxes)
+    p.reset(pose(15, 18.3, 11))
+    p.fire('zip', aimWeb(boxes, p.p, north, p.p))
+    for (let i = 0; i < 18; i++) p.step(STEP, input)
+    assert.equal(p.release('swing'), false)
+    assert.equal(p.web.kind, 'zip')
+    const launch = p.v.clone()
+    assert.equal(p.release('zip'), true)
+    assert.equal(p.web, null)
+    assert.ok(launch.equals(p.v) && launch.length() > 43)
+    for (let i = 0; i < 8; i++) p.step(STEP, input)
+    assert.ok(!p.arrived && !p.grounded && p.pace > 42)
+    assert.ok(p.v.y < 0)
+  }
+})
+
 test('clear floor shots work at grazing angles, distant and obscured targets are rejected', () => {
   const p = new Crawler(boxes)
   p.reset(pose(0, 0.3, 15))

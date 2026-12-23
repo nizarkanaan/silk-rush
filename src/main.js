@@ -7,6 +7,7 @@ import { courses, Run } from './courses.js'
 import { $, show, tools } from './screens.js'
 import { coach, hud, notify, resetHints } from './hud.js'
 import { sound, unlock, wind } from './sound.js'
+import { destinations } from './map.js'
 
 const options = { sensitivity: 1, sound: true, reduceTilt: false, tips: true }
 const prefsKey = 'silk-rush.options.v1'
@@ -37,16 +38,18 @@ let last = performance.now(),
 const keys = new Set()
 const active = () => page === 'countdown' || page === 'playing'
 const precision = () => run?.course.type === 'Precision'
+let district = destinations[0]
 function change(name) {
-  if (name === 'settings' || name === 'controls' || name === 'races') back = page
+  if (name === 'settings' || name === 'controls' || name === 'races' || name === 'map') back = page
   if (name === 'home') run = null
   page = name
   if (!active()) {
+    if (p?.web) p.release(p.web.kind)
     wind(0)
     keys.clear()
     if (document.pointerLockElement) document.exitPointerLock()
   }
-  show(name, run, options, back)
+  show(name, run, options, back, stage?.map, p?.p)
 }
 change('home')
 
@@ -76,8 +79,11 @@ window.addEventListener('blur', () => {
   if (active()) pause()
 })
 function pause() {
-  if (p?.web?.kind === 'swing') p.web = null
   change('pause')
+}
+function closeMap() {
+  if (back === 'pause') change('pause')
+  else resume()
 }
 function resume() {
   change(remaining > 0 ? 'countdown' : 'playing')
@@ -86,15 +92,16 @@ function resume() {
 }
 
 function reset() {
-  p.reset(run?.spawn ?? HOME)
-  if (!run) p.facing.applyAxisAngle(UP, 0.55)
-  let pitch = run ? -0.11 : 0.065
+  p.reset(run?.spawn ?? district.pose)
+  if (!run && district.pose === HOME) p.facing.applyAxisAngle(UP, 0.55)
+  let pitch = run ? -0.11 : district.pitch
   if (precision()) pitch = run.index ? 0.995 : 0.57
   if (run?.course.id === 'spire') pitch = -0.06
   rig.reset(pitch)
   refreshAim()
 }
 function start(course) {
+  district = destinations[0]
   run = course ? new Run(course) : null
   remaining = course ? 3 : 0
   resetHints()
@@ -149,6 +156,15 @@ document.addEventListener('click', async (e) => {
     start(id === 'explore' ? null : courses[Number(id.slice(5))])
   }
   if (['home', 'races', 'settings', 'controls'].includes(id)) change(id)
+  if (id === 'map' && !run) change('map')
+  if (id === 'close-map') closeMap()
+  if (id.startsWith('travel-') && page === 'map') {
+    district = destinations[Number(id.slice(7))]
+    reset()
+    resume()
+    notify(district.name)
+    draw(1 / 60)
+  }
   if (id === 'back') change(back)
   if (id === 'resume') resume()
   if (id === 'reset') {
@@ -184,10 +200,6 @@ canvas.addEventListener('mousedown', (e) => {
   }
   if (page !== 'playing' || (e.button !== 0 && e.button !== 2)) return
   const kind = e.button === 0 ? 'swing' : 'zip'
-  if (kind === 'zip' && p.web?.kind === 'zip') {
-    notify(p.toggle())
-    return
-  }
   const error = p.fire(kind, aim)
   if (error) {
     playSound('error')
@@ -197,14 +209,17 @@ canvas.addEventListener('mousedown', (e) => {
   playSound(kind)
   coach(kind === 'swing' ? 3 : 4)
 })
-document.addEventListener('mouseup', (e) => {
-  if (!e.button && p?.web?.kind === 'swing') p.web = null
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 0) p?.release('swing')
+  if (e.button === 2) p?.release('zip')
 })
 document.addEventListener('keyup', (e) => keys.delete(e.code))
 document.addEventListener('keydown', (e) => {
   const key = e.code
   if (e.repeat) return
   if (key === 'KeyF') full()
+  if (page === 'map' && (key === 'Escape' || key === 'KeyM')) return closeMap()
+  if (key === 'KeyM' && !run && (page === 'playing' || page === 'pause')) return change('map')
   if (key === 'Escape') {
     if (active()) pause()
     else if (page === 'pause') resume()
@@ -221,7 +236,7 @@ document.addEventListener('keydown', (e) => {
   if (page === 'countdown') return
   if (key === 'KeyR') {
     reset()
-    notify(run ? 'Checkpoint reset' : 'Back on the rooftop', 0.75)
+    notify(run ? 'Checkpoint reset' : district.name, 0.75)
   }
   if (key === 'KeyE') {
     const approaching = ['KeyW', 'KeyS', 'KeyA', 'KeyD'].some((k) => keys.has(k))
@@ -259,8 +274,9 @@ function step() {
   if (action === 'kick') playSound('jump')
   if (action === 'jump' || action === 'vault') playSound('bound')
   if (p.outside) {
+    const water = p.p.y < 0
     reset()
-    notify('City edge · Returned to safety')
+    notify(water ? 'Back on dry land' : 'City edge · Returned to safety')
   }
   if (p.arrived && !precision() && rig.pitch > 0.36) rig.settlePitch = 0.12
   const event = run?.step(STEP, p.p, p.arrived)
