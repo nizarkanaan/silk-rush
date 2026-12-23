@@ -116,8 +116,7 @@ try {
     await hold(865, 'w', 'Shift', 'e', 'Space')
   }
   await rescued('Clover')
-  await shot('frost')
-  assert.ok((await state()).unlocked.includes('frost'))
+  assert.ok(!(await state()).unlocked.includes('frost'))
   // Carry the same glide through a dive and a climb in both views.
   for (const first of [false, true]) {
     await travel(5)
@@ -141,7 +140,7 @@ try {
     assert.equal((await state()).player.position[1], 268.3)
   }
   await key.press('c')
-  assert.ok((await state()).unlocked.includes('peacock'))
+  assert.ok(!(await state()).unlocked.includes('peacock'))
   await travel(5)
   await look(-138, -38)
   await hold(5800, 'Shift', 'w', 'v')
@@ -158,11 +157,13 @@ try {
   await zip(1200)
   await hold(650, 'Shift', 'w')
   await rescued('Peach')
+  await shot('frost')
+  assert.ok(!(await state()).unlocked.includes('frost'))
   await travel(8)
   await zip(1200)
   await hold(730, 'Shift', 'w')
   await rescued('Cinder')
-  assert.ok((await state()).unlocked.includes('orb'))
+  assert.ok(!(await state()).unlocked.includes('orb'))
   await travel(0)
   await look(-560, 255)
   await tick(950)
@@ -184,6 +185,7 @@ try {
   assert.equal((await state()).collection.dew, before - 17)
   await click('tab-look')
   await click('look-frost')
+  assert.match(await page.locator('#inspect').textContent(), /perfect releases/)
   await shot('looks')
   await click('back')
   await click('settings')
@@ -241,7 +243,7 @@ try {
   await click('explore')
   await tick(80)
   assert.equal((await state()).night, 1)
-  assert.equal((await state()).look, 'frost')
+  assert.equal((await state()).look, 'gold')
   assert.equal((await state()).rescue.saved.length, 9)
   const collection = (await state()).collection
   assert.equal(collection.dew, before - 17 + 8)

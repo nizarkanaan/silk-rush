@@ -46,7 +46,14 @@ function capture(renderer, sky, skyline, amount) {
   const shader = new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
-    uniforms: { ...sky.material.uniforms, night: { value: amount }, city: { value: skyline } },
+    // A transient shower at startup must not tint the permanent reflection probes.
+    uniforms: {
+      ...sky.material.uniforms,
+      night: { value: amount },
+      rain: { value: 0 },
+      tone: { value: 0 },
+      city: { value: skyline },
+    },
     vertexShader: sky.material.vertexShader,
     fragmentShader:
       'uniform sampler2D city;\n' +

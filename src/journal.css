@@ -1,0 +1,332 @@
+.dailyRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.88fr) minmax(0, 1fr);
+  gap: 0.6em;
+}
+.dailyRow .today {
+  padding-inline: 0.65em;
+  gap: 0.24em;
+  font-size: calc(var(--menu) * 0.051);
+}
+.today.missions {
+  color: var(--gold);
+  background: linear-gradient(112deg, #562b50ed, #21182efc);
+  justify-content: space-between;
+}
+.today.missions small {
+  color: #ffdb94;
+  white-space: nowrap;
+}
+.today.missions:hover {
+  background: #693040;
+}
+.missions svg {
+  width: 1em;
+}
+.dailyRow .today b {
+  font-size: 0.74em;
+}
+.journal {
+  --mint: #93ffe3;
+  margin: 1em 0;
+  color: #d4d8ed;
+}
+.journal header,
+.task,
+.weatherPick,
+.post {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.journal header {
+  color: var(--mint);
+}
+.journal header strong {
+  font: italic 800 1.55em/1.2 var(--display);
+  text-transform: uppercase;
+  color: #fffaf1;
+  margin-right: auto;
+}
+.journal .track {
+  display: block;
+  height: 0.36em;
+  border-radius: 1em;
+  overflow: hidden;
+  background: #d0d0ff24;
+  margin: 0.62em 0;
+}
+.journal .track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #38bfff, var(--mint));
+}
+.journal .path,
+.totals {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.36em;
+  text-align: center;
+  margin: 0.8em 0;
+}
+.path div,
+.totals div {
+  background: #aea2ff16;
+  border-radius: 0.45em;
+  padding: 0.6em 0.1em;
+  font-size: 0.84em;
+}
+.journal .lookBadge {
+  height: 2.9em;
+  display: block;
+  margin-inline: auto;
+}
+.journal .week > svg {
+  float: left;
+  width: 3.65em;
+  margin-right: 0.85em;
+}
+.path b,
+.totals b {
+  display: block;
+  font: italic 800 1.55em var(--display);
+  color: white;
+}
+.path b {
+  font-size: 1.25em;
+  margin: 0.15em 0;
+  color: #ffdb81;
+}
+.path .complete,
+.path .complete b,
+.task.complete {
+  color: var(--mint);
+}
+.journal .hint {
+  font-size: 0.92em;
+  margin-bottom: 1em;
+  color: #c0bfdc;
+}
+.journal .task {
+  padding: 0.66em 0;
+  flex-wrap: wrap;
+}
+.task span {
+  margin-left: auto;
+  color: var(--mint);
+  height: 1.15em;
+}
+.task .track {
+  width: 100%;
+  margin: 0;
+  height: 0.2em;
+}
+.journal .week {
+  border-left: 3px solid var(--gold);
+  border-radius: 0.35em;
+  background: linear-gradient(105deg, #523044dd, #211b38d4);
+  padding: 0.85em 1em;
+  margin: 0.65em 0;
+}
+.week .track i {
+  background: var(--gold);
+}
+.week header,
+.week header strong {
+  color: #ffda81;
+}
+.totals {
+  grid-template-columns: repeat(4, 1fr);
+}
+.totals b {
+  color: var(--mint);
+  font-size: 1.75em;
+}
+.recap {
+  width: var(--menu);
+  font-size: 0.92em;
+  margin: 0 0 1.1em;
+}
+.recap header strong {
+  font-size: 1.4em;
+}
+.recap .hint {
+  margin-bottom: 0;
+}
+.wrapup {
+  position: absolute;
+  bottom: 5vh;
+  right: 4vw;
+  background: linear-gradient(112deg, #18152cf7, #091831e8);
+  border: 1px solid #ffffff66;
+  padding: 1.1em;
+  border-radius: 0.7em;
+  font-size: calc(var(--menu) * 0.045);
+  animation: enter 0.35s ease-out both;
+}
+.wrapup .recap {
+  margin: 0;
+}
+.weatherPick {
+  justify-content: space-between;
+  padding-block: 0.62em;
+  border-bottom: 1px solid #fff2;
+}
+.weatherPick .link {
+  color: var(--gold);
+  font-size: 1.1em;
+  min-width: 7em;
+  justify-content: space-between;
+}
+.post {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.post .link {
+  color: #93ffe3;
+}
+.post small {
+  width: 100%;
+}
+#board {
+  margin: 1.5em 0;
+}
+#board strong {
+  display: block;
+  color: #93ffe3;
+  margin-bottom: 1em;
+}
+#board div {
+  display: grid;
+  grid-template-columns: 2.25em 1fr auto;
+  padding: 0.6em;
+  border-bottom: 1px solid #fff2;
+}
+#board div:first-of-type {
+  color: var(--gold);
+}
+#board .mine {
+  background: #75ebce26;
+}
+#board .link {
+  margin-top: 1em;
+  color: #93ffe3;
+}
+.looks {
+  overflow: hidden auto;
+  scrollbar-color: #adaee3 #fff1;
+  scrollbar-width: thin;
+  grid-auto-rows: minmax(max-content, 1fr);
+  padding: 3px;
+}
+.look:focus-visible {
+  outline-offset: -2px;
+}
+#inspect strong {
+  text-align: center;
+  padding-inline: 1em;
+  justify-content: center;
+}
+.look small {
+  justify-content: center;
+}
+.touch .dailyRow .today {
+  font-size: min(4.2vw, 17px);
+}
+.touch .wrapup {
+  top: 21%;
+  right: 7vw;
+  bottom: auto;
+  pointer-events: none;
+  font-size: 13px;
+}
+.touch .wrapup .recap {
+  width: min(73vw, 310px);
+}
+.touch .journal header {
+  font-size: 0.92em;
+}
+.touch .journal .path {
+  gap: 3px;
+}
+.touch .recap {
+  width: 100%;
+}
+@media (max-height: 630px), (max-aspect-ratio: 6/5) {
+  .touch .wrapup {
+    display: none;
+  }
+}
+@media (min-height: 750px) and (max-aspect-ratio: 6/5) {
+  .touch .wrapup {
+    display: block;
+  }
+}
+@media (max-height: 500px) {
+  .touch .dailyRow .today {
+    font-size: 15px;
+  }
+  .touch .recap {
+    font-size: 12px;
+  }
+}
+
+html:not(.touch) #screen[data-page='pause'] .stack:has(.missions) {
+  gap: calc(0.032 * var(--menu));
+}
+html:not(.touch) #screen[data-page='pause'] .links {
+  margin-top: 0.35em;
+}
+html:not(.touch) #screen[data-page='pause'] .missions {
+  font-size: calc(0.046 * var(--menu));
+  padding-block: 0.4em;
+  margin: 0;
+}
+html:not(.touch) #screen[data-page='missions'] {
+  background: linear-gradient(90deg, #0e0d24fa 0%, #100e26e8 41%, transparent 77%);
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .touch #screen[data-page='pause'] .panel:has(.recap),
+  .touch #screen[data-page='missions'] .panel {
+    width: 100%;
+    max-width: 840px;
+  }
+  .touch #screen[data-page='pause'] .panel:has(.recap),
+  .touch .journal:not(.recap) {
+    display: grid;
+    grid-template-columns: 4fr 5fr;
+    column-gap: 1.25em;
+    align-items: center;
+  }
+  .touch #screen[data-page='pause'] .panel:has(.recap) h1 {
+    grid-column: 1 / -1;
+  }
+  .touch #screen[data-page='pause'] .missions {
+    grid-column: 1 / -1;
+    min-height: 40px;
+  }
+  .touch .journal:not(.recap) {
+    font-size: 13px;
+  }
+  .touch .journal .path {
+    font-size: 0.95em;
+  }
+  .touch .wrapup {
+    display: block;
+    right: 4vw;
+    top: auto;
+    bottom: 6vh;
+    font-size: 11px;
+  }
+  .touch .wrapup .recap {
+    width: min(38vw, 300px);
+  }
+}
+@media (max-width: 735px) and (orientation: landscape) {
+  .touch .wrapup {
+    display: none;
+  }
+  .touch .journal:not(.recap) {
+    grid-template-columns: 1fr;
+  }
+}

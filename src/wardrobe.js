@@ -4,7 +4,7 @@ import { items, owns } from './collection.js'
 
 const labels = { look: 'Spiders', wing: 'Wings', trail: 'Trails' }
 const dew = icon('dew')
-function badge(slot, item) {
+export function badge(slot, item) {
   if (slot === 'look') return lookBadge(item)
   const {
     id,
@@ -36,7 +36,9 @@ export function wardrobe(options, available, view, back) {
       ? 'Trails need enhanced graphics and full camera tilt'
       : slot === 'trail'
         ? 'Trails appear at speed in third person'
-        : 'Earn Dew from moths, rescues and races'
+        : slot === 'look'
+          ? 'Select a spider to see its new goals'
+          : 'Earn Dew from moths, rescues and races'
   const tiles = items[slot]
     .map((item) => {
       const open = slot === 'look' ? available.includes(item) : owns(options, item)
@@ -50,7 +52,7 @@ export function wardrobe(options, available, view, back) {
           ? icon('lock') + item.goal
           : dew + item.price + ' Dew'
       return `<div data-preview="${item.id}">
-    <button class="look" style="--accent:${item.colors[1]}" data-action="${action}" aria-pressed="${selected}" ${!open && slot === 'look' ? 'disabled' : ''}>
+    <button class="look" style="--accent:${item.colors[1]}" data-action="${action}" aria-pressed="${selected}" data-owned="${open}">
       ${badge(slot, item)}<strong>${item.name}</strong><small>${caption}</small>
     </button></div>`
     })
@@ -72,9 +74,26 @@ export function inspect(options, available, view) {
   const selected = item.id === options[slot]
   const owned = selected ? 'Equipped' : 'Select to equip'
   let status = unlocked ? owned : item.goal
-  if (!unlocked && slot === 'look') {
-    if (item.id === 'tarantula') status += ' · ' + options.moths + ' / 10'
-    if (item.id === 'orb' || item.id === 'frost') status += ' · ' + (options.rescued?.length ?? 0) + ' saved'
+  if (view.upgraded && item.id === 'gold') status = 'New spider goals · Gear and records kept'
+  if (!unlocked && item.goal) {
+    const { progress } = options
+    const n = options.rescued?.length ?? 0
+    const detail = {
+      bloom: 'Finish different courses · ' + progress.courses.length + ' / 3',
+      volt: 'Single combo · ' + progress.combo.toLocaleString() + ' / 15,000 pts',
+      tarantula: progress.moths + ' / 75 moths · ' + progress.chases + ' / 5 golden chases',
+      orb: n + ' / 9 rescues · ' + progress.lines.length + ' / 3 secret lines',
+      frost: n + ' / 8 rescues · ' + progress.perfect + ' / 10 perfect releases',
+      peacock: 'One glide · ' + progress.glide + ' / 300 m',
+      riptide: 'Catch the gold moth and beat High Tide in 26 s',
+      eclipse: 'Night Flight in 21 s · ' + progress.centers + ' / 12 bullseyes on gold runs',
+    }
+    if (detail[item.id]) status = detail[item.id]
+    if (item.goal === 'Weekly reward')
+      status =
+        progress.week.reward === item.id
+          ? 'This week · Finish all missions on 3 days'
+          : 'Rotating weekly reward'
   }
   const forSale = !unlocked && !item.goal
   if (forSale)

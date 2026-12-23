@@ -90,6 +90,7 @@ export function createStudio(renderer, model) {
     dt = Math.min(dt, 1 / 24)
     clock += dt
     preview(look)
+    preview.update(dt)
     plinth.visible = !airborne
     p.grounded = !airborne
     p.gliding = airborne
@@ -97,9 +98,11 @@ export function createStudio(renderer, model) {
     p.glideBank = airborne ? 0.18 * Math.sin(clock * 1.7) : 0
     p.p.y = airborne ? 0.5 + 0.05 * Math.sin(clock * 2) : 0.3
     const trails = slot === 'trail'
-    const yaw = (trails ? 1.38 : airborne ? 0.28 : 0.76) + angle + Math.sin(clock * 0.49) * 0.2
+    const showBack = ['widow', 'regent', 'neon', 'koi'].includes(look)
+    const yaw =
+      (trails ? 1.38 : airborne ? 0.28 : showBack ? 2.48 : 0.76) + angle + Math.sin(clock * 0.49) * 0.2
     const radius = airborne ? (trails ? 10.8 : 9.6) : 4.75
-    const elevation = trails ? 0.54 : airborne ? 0.96 : 0.53
+    const elevation = trails ? 0.54 : airborne ? 0.96 : showBack ? 0.87 : 0.53
     const height = airborne ? 0.5 : 0.19,
       depth = trails ? 1.22 : 0
     const width = innerWidth,

@@ -52,9 +52,11 @@ export function facadeFinish(w, h, vertical, style) {
 }
 
 const detail = { value: true },
+  wetness = { value: 0 },
   ripple = { value: new T.Vector3(0, 0, 1) }
-export function updateSurfaces(dt, playerPosition, effectsEnabled = true) {
+export function updateSurfaces(dt, playerPosition, effectsEnabled = true, wet = 0) {
   detail.value = effectsEnabled
+  wetness.value = wet
   const r = ripple.value
   r.z += dt
   if (
@@ -121,6 +123,28 @@ function weather(c, rand, street) {
       c.fillRect(x + rand() * 14, y + rand() * 8, n * rand(), 1 + rand())
     }
   }
+  if (street) {
+    // Asphalt has no metal. Store low spots that fill up during rainfall in
+    // the unused blue channel so the reflection pass stays local to puddles.
+    a.globalCompositeOperation = 'lighter'
+    for (let side = 0; side < 4; side++) {
+      a.translate(1024, 0)
+      a.rotate(Math.PI / 2)
+      a.save()
+      a.scale(1, 0.52)
+      for (let i = 0; i < 26; i++) {
+        const x = rand() * 1024,
+          y = 33 + rand() * 240
+        const low = a.createRadialGradient(x, y, 0, x, y, 63)
+        low.addColorStop(0, '#0000ff')
+        low.addColorStop(1, '#00000000')
+        a.fillStyle = low
+        a.fillRect(x - 63, y - 63, 126, 126)
+      }
+      a.restore()
+    }
+    return { ...finish(a), metalness: 0 }
+  }
   return finish(a)
 }
 
@@ -148,14 +172,17 @@ const parallax = `
 `
 
 const puddles = `
-  if(surfaceDetail && roughnessFactor<.36) {
+  float pooling=1.-smoothstep(.20,.36,roughnessFactor);
+  outgoingLight+=vec3(.016,.035,.066)*wetness*(1.-roughnessFactor);
+  if(!surfaceDetail) outgoingLight+=vec3(.04,.075,.12)*wetness*pooling;
+  else if(pooling>0.) {
     vec3 dir=inverseTransformDirection(vViewPosition, viewMatrix);
     vec2 point=cameraPosition.xz-dir.xz*length(vViewPosition);
     float d=distance(point,footfall.xy)-footfall.z*1.8;
     float ring=exp(-abs(d)*7.)*(1.-smoothstep(.1,.6,footfall.z));
     float grazing=1.-clamp(dir.y,0.,1.);
     vec3 reflection=mix(vec3(.06,.12,.25),vec3(.36,.16,.16),grazing);
-    outgoingLight+=reflection*(.16+.43*grazing*grazing)+vec3(.68,.45,.24)*ring;
+    outgoingLight+=pooling*(reflection*(.16+.43*grazing*grazing)+vec3(.68,.45,.24)*ring);
   }
 `
 
@@ -167,16 +194,25 @@ export function paving(c, map, rand, street) {
     shader.uniforms.footfall = ripple
     let frag = 'uniform bool surfaceDetail; uniform vec3 footfall;\n' + shader.fragmentShader
     // Reserve the opaque scene alpha channel for the screen-space puddle mask.
-    if (street)
+    if (street) {
+      shader.uniforms.wetness = wetness
+      frag =
+        'uniform float wetness;\n' +
+        frag.replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+         roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.44-.24*texelRoughness.b),wetness);
+         diffuseColor.rgb*=1.-.32*wetness;`,
+        )
       frag = frag.replace(
         '#include <opaque_fragment>',
         puddles +
           `
       #include <opaque_fragment>
-      if(surfaceDetail) gl_FragColor.a=smoothstep(.20,.36,roughnessFactor);
+      if(surfaceDetail) gl_FragColor.a=1.-pooling;
     `,
       )
-    else {
+    } else {
       for (const [chunk, uv] of [
         ['map_fragment', 'vMapUv'],
         ['roughnessmap_fragment', 'vRoughnessMapUv'],

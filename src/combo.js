@@ -39,7 +39,6 @@ export class Combo {
   reset() {
     this.multiplier = this.score = this.time = 0
     this.label = ''
-    this.unlocked = false
     this.scoredWeb = null
     this.low = this.skim = this.dove = false
     this.airTime = 0
@@ -57,7 +56,6 @@ export class Combo {
     this.label = label
     this.multiplier = Math.min(8, this.multiplier + 1)
     this.score += points[label] * this.multiplier * (this.flow ? 2 : 1)
-    if (this.best < 1000 && this.score >= 1000) this.unlocked = true
     this.time = sustaining
       ? Math.min(LINK_TIME, this.time + LINK_TIME * ((refill[label] ?? 10) / 100))
       : LINK_TIME
@@ -75,7 +73,6 @@ export class Combo {
     if (!this.time) {
       this.multiplier = this.score = 0
       this.label = ''
-      this.unlocked = false
     }
     if (action === 'vault') this.add('Vault')
     if (action === 'kick') this.add('Wall kick')

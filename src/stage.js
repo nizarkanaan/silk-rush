@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { createNight, skyFragment, keyDirection } from './night.js'
+import { createWeather } from './weather.js'
 import { createHoops } from './hoops.js'
 import { createNursery } from './rescue.js'
 import { createWake } from './wake.js'
@@ -95,6 +96,7 @@ export async function buildStage(canvas) {
   const [world, spider] = await Promise.all([createWorld(scene), createSpider()])
   if (touch) compactCityArt(scene)
   const night = createNight(scene, sky, sun)
+  const weather = createWeather(scene, touch)
   const drawHoops = createHoops(scene)
   const drawNursery = createNursery(scene)
   const drawWake = createWake(scene, spider.root)
@@ -162,7 +164,8 @@ export async function buildStage(canvas) {
 
   function draw(p, rig, run, dt) {
     const cam = rig.camera
-    night(rig.night ?? 0, dt, cam)
+    weather.update(dt, rig)
+    night(rig.night ?? 0, weather.state, cam)
     // From the towers the streets are already 268 m away. Thin the haze
     // with altitude to keep the lower rooftops readable during a dive.
     scene.fog.far = T.MathUtils.lerp(
@@ -175,15 +178,16 @@ export async function buildStage(canvas) {
     const effects = rig.options.effects
     environment(effects)
     skyline.update(cam, dt, p.p, effects)
-    updateSurfaces(dt, p.p, effects)
+    updateSurfaces(dt, p.p, effects, weather.state.wet)
     breeze(cam, dt, p.p, effects)
     moths.draw(!run)
     lines.draw(!run, p)
     chases.draw(!run, p, rig.options.reduceTilt)
     tideMoth.draw(run?.water != null && (!run.caughtAt || run.time < run.caughtAt + 0.35))
     drawTide(run?.water ?? null, run?.time ?? 0)
-    drawGhost(rig.options.ghost && run ? run.ghost : null, run?.time, p, dt)
+    drawGhost(run?.rival ?? (rig.options.ghost && run ? run.ghost : null), run?.time, p, dt)
     spider.root.visible = rig.showBody
+    setLook.update(dt)
     const contact = spider.animate(dt, p)
     drawWings(p, rig, dt)
     drawWake(p, rig, dt)
@@ -242,6 +246,7 @@ export async function buildStage(canvas) {
   const pause = (rig) => lighting?.pause(rig.first ? 9 : Math.max(1, rig.distance))
   return {
     boxes: world.boxes,
+    weather: weather.state,
     map: world.map,
     lines,
     chases,

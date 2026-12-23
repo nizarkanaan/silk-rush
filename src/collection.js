@@ -1,5 +1,4 @@
 import { looks } from './looks.js'
-import { brood } from './rescue.js'
 
 // Keep ownership and the balance in the same local save as the equipped items.
 export const items = {
@@ -9,6 +8,8 @@ export const items = {
     { id: 'monarch', name: 'Monarch', colors: ['#ff6233', '#ffe779'], price: 8 },
     { id: 'aurora', name: 'Aurora', colors: ['#be65ff', '#53ffff'], price: 12 },
     { id: 'dragon', name: 'Dragon', colors: ['#be144a', '#ff8036'], price: 18 },
+    { id: 'luna', name: 'Luna', colors: ['#33947f', '#dbff92'], goal: 'Level 15' },
+    { id: 'owl', name: 'Owl Moth', colors: ['#643395', '#ffbe64'], goal: 'Weekly reward' },
     { id: 'starling', name: 'Starling', colors: ['#ed2457', '#ffd167'], goal: 'Glide 100 m' },
   ],
   trail: [
@@ -16,22 +17,13 @@ export const items = {
     { id: 'nova', name: 'Nova', colors: ['#8047ff', '#ffc6ff'], price: 5 },
     { id: 'blaze', name: 'Blaze', colors: ['#e5362d', '#ffda3b'], price: 10 },
     { id: 'prism', name: 'Prism', colors: ['#58fff0', '#ff76cc'], price: 15 },
+    { id: 'pulse', name: 'Pulse', colors: ['#fc286c', '#fff289'], goal: 'Level 5' },
+    { id: 'ripple', name: 'Pearl Ripple', colors: ['#007fb7', '#f6bfff'], goal: 'Weekly reward' },
     { id: 'comet', name: 'Comet', colors: ['#1c71e0', '#58ffe3'], goal: 'Reach Flow' },
   ],
 }
-export function earnedLooks(options, best, rescued) {
-  const unlocked = {
-    gold: true,
-    bloom: options.raced,
-    volt: best >= 1000,
-    riptide: options.escaped,
-    eclipse: options.flew,
-    frost: rescued >= 5,
-    orb: rescued === brood.length,
-    peacock: options.fastGlide,
-    tarantula: options.moths >= 10,
-  }
-  return looks.filter(({ id }) => unlocked[id])
+export function earnedLooks(options) {
+  return looks.filter(({ id }) => id === 'gold' || options.owned.includes(id))
 }
 
 export function owns(options, item) {

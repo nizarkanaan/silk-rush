@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-const trails = ['silk', 'nova', 'blaze', 'prism', 'comet']
+const trails = ['silk', 'nova', 'blaze', 'prism', 'comet', 'pulse', 'ripple']
 
 // A very short history of two moving points, in world space. Banking away
 // from the line of travel reveals the curve that the player actually flew.
@@ -70,6 +70,22 @@ export function createWake(scene, root) {
           float core=1.-smoothstep(.045,.24,spiral);
           vec3 halo=mix(vec3(.035,.22,.76),vec3(.05,1.2,.83),1.-d);
           gl_FragColor=vec4(halo+vec3(.98,.72,.35)*max(core,thread),fade.y*(1.-d+core));
+        }
+        if(trail==5){
+          // Golden heartbeat on a rose filament.
+          float x=fract(fade.z*3.25-clock*1.24)-.5;
+          float pulse=1.-smoothstep(.07,.25,abs(x));
+          float dist=abs(fade.x-.72*sin(18.*x)*pulse);
+          float core=1.-smoothstep(.07,.32,dist);
+          vec3 rose=mix(vec3(1.22,.011,.16),vec3(1.8,1.05,.20),core*pulse);
+          gl_FragColor=vec4(rose,fade.y*(core+.58*(1.-d)+.23*thread));
+        }
+        if(trail==6){
+          float wave=.59*sin(phase);
+          float ripple=1.-smoothstep(.04,.3,abs(d-abs(wave)));
+          float pearl=1.-smoothstep(.12,.44,length(vec2(fade.x,2.6*wave)));
+          vec3 blue=mix(vec3(.006,.28,.63),vec3(.98,.52,1.27),.5+.5*cos(phase));
+          gl_FragColor=vec4(blue+pearl,fade.y*(.36*(1.-d)+.94*ripple+pearl));
         }
         gl_FragColor.a=min(1.,gl_FragColor.a);
         #include <colorspace_fragment>

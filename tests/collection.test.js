@@ -16,15 +16,21 @@ test('existing rescue credit is applied once and owned gear can be re-equipped f
   assert.ok(equip(restored, 'wing', 'aurora'))
   assert.equal(restored.dew, 0)
   assert.equal(equip(restored, 'wing', 'blaze', true), false)
-  assert.ok(earnedLooks(restored, 0, 5).some(({ id }) => id === 'frost'))
+  assert.deepEqual(
+    earnedLooks(restored).map((i) => i.id),
+    ['gold'],
+  )
 })
 
-test('spider types are earned independently from the Dew balance', () => {
-  const ids = (opts, n = 0) => earnedLooks(opts, 0, n).map((i) => i.id)
-  assert.deepEqual(ids({ dew: 200, moths: 9 }), ['gold'])
-  assert.deepEqual(ids({ moths: 10 }), ['gold', 'tarantula'])
-  assert.deepEqual(ids({ fastGlide: true }), ['gold', 'peacock'])
-  assert.deepEqual(ids({}, 9), ['gold', 'frost', 'orb'])
+test('Dew cannot buy spider skins or mastery gear', () => {
+  const opts = { dew: 1000, owned: [] }
+  assert.equal(equip(opts, 'trail', 'pulse', true), false)
+  assert.equal(equip(opts, 'look', 'neon', true), false)
+  assert.deepEqual(
+    earnedLooks(opts).map((i) => i.id),
+    ['gold'],
+  )
+  assert.equal(opts.dew, 1000)
 })
 
 test('only clean finishes and personal bests grant the appropriate reward once', () => {

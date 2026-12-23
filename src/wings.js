@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-const skins = ['silk', 'monarch', 'aurora', 'dragon', 'starling']
+const skins = ['silk', 'monarch', 'aurora', 'dragon', 'starling', 'luna', 'owl']
 
 // Four radial strands per side start on the animated feet. A single mesh
 // carries the curved membrane, radial threads and traveling glints.
@@ -32,13 +32,14 @@ export function createWings(scene, root) {
     depthWrite: false,
     forceSinglePass: true,
     uniforms: { clock: { value: 0 }, extension: { value: 0 }, wing: { value: 0 } },
-    vertexShader: `varying vec2 cell;
+    vertexShader: `varying vec2 cell, wingPlane;
       void main(){
         cell=uv;
+        wingPlane=vec2(abs(position.x), position.z);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `
-      varying vec2 cell;
+      varying vec2 cell, wingPlane;
       uniform float clock, extension;
       uniform int wing;
       float silk(float x,float weight){
@@ -94,6 +95,34 @@ export function createWings(scene, root) {
         color=mix(color,vec3(1.91,.78,.11),rib);
         return vec4(color,.9+.1*max(rib,fire));
       }
+      vec4 moth(float u,float v,float flash,bool owl){
+        float ray=v+.17*sin(3.*u+v)+.25*u;
+        float edge=u+.033*cos(14.*ray);
+        float veins=silk(ray*3.,.28)*smoothstep(.2,.65,u);
+        float hem=max(smoothstep(.91,.95,edge),1.-smoothstep(.06,.14,v));
+        float band=sin(6.283*ray*3.);
+        vec3 pigment=owl
+          ?mix(vec3(.066,.007,.16),vec3(.43,.083,.61),u+.09*band)
+          :mix(vec3(.014,.31,.26),vec3(.71,1.23,.25),u+.065*band);
+        vec3 gold=vec3(1.45,.64,.19);
+        vec3 border=owl?gold:vec3(.34,.025,.12);
+        vec3 color=mix(pigment,border,hem);
+        color+=.14*veins+.18*flash;
+        if(owl){
+          float dotRow=length(vec2((u-.824)*9.,fract(v*5.)-.5));
+          color=mix(color,gold,1.-smoothstep(.18,.23,dotRow));
+        }
+        // Owl has a single broad iris. Luna's pair mark the two lobes.
+        vec2 p=owl?(wingPlane-vec2(1.42,.65))*1.24:vec2((u-.56)*2.,abs(v-1.29)-.72)*1.86;
+        float radius=length(p);
+        vec3 ink=vec3(.019,.004,.055);
+        vec3 iris=mix(ink,gold,smoothstep(.23,.27,radius));
+        iris=mix(iris,ink,smoothstep(.39,.42,radius));
+        float white=1.-smoothstep(.063,.09,length(p+vec2(.054,.123)));
+        iris=mix(iris,vec3(1.75,1.5,.86),white);
+        color=mix(color,iris,1.-smoothstep(.47,.5,radius));
+        return vec4(color,owl? .94 : .78+.22*max(hem,1.-smoothstep(.45,.54,radius)));
+      }
       void main(){
         float u=cell.x, v=cell.y;
         float bow=sin(fract(v)*3.141593);
@@ -120,6 +149,7 @@ export function createWings(scene, root) {
           float gold=smoothstep(.77,.86,chevron)+.65*silk(chevron*3.,.63)+.38*rim;
           gl_FragColor=vec4(mix(dye,vec3(1.8,.95,.22),min(1.,gold))+flash*.18,.89+.1*rim);
         }
+        if(wing==5||wing==6) gl_FragColor=moth(u,v,flash,wing==6);
         gl_FragColor.a*=extension;
         #include <colorspace_fragment>
       }`,
@@ -183,6 +213,16 @@ export function createWings(scene, root) {
           const fan = Math.sin(Math.PI * v * 3) ** 2
           outer.x += 0.25 * fan - 0.08
           outer.z += 0.27 * v + fan * 0.19
+        } else if (skin === 5) {
+          const tail = Math.max(0, (v - 2.25) / 0.75) ** 2
+          outer.x += 0.31 * Math.sin(v * 4.8) + 0.14 * Math.sin(clock * 3) * tail
+          outer.z += 0.25 * v - 0.27 + 0.86 * tail
+          outer.y += 0.24 * tail
+        } else if (skin === 6) {
+          const fan = Math.sin((Math.PI * v) / 3)
+          outer.x += 0.59 * fan - 0.14 - 0.05 * Math.cos(14 * v)
+          outer.z += 0.36 * v - 0.22 + 0.28 * fan
+          outer.y += 0.15 * Math.cos(clock * 3 + v)
         } else {
           outer.x -= 0.18 * scallop
           outer.z -= 0.14 * scallop

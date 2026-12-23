@@ -8,3 +8,5 @@ progress.md
 *.log
 .env
 .env.*
+
+server/data/

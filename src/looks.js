@@ -3,14 +3,23 @@ import { speciesBadge, speciesShape } from './species.js'
 
 export const looks = [
   { id: 'gold', name: 'Sunspot', colors: ['#292445', '#ffbb1d'], goal: 'Original colors' },
-  { id: 'bloom', name: 'Bloom', colors: ['#582052', '#ff548f'], goal: 'Finish any race' },
-  { id: 'volt', name: 'Volt', colors: ['#123f37', '#b4ff31'], goal: 'Reach 1,000 combo points' },
-  { id: 'eclipse', name: 'Eclipse', colors: ['#382268', '#e68bff'], goal: 'Finish Night Flight' },
-  { id: 'frost', name: 'Frost', colors: ['#183653', '#dbffff'], goal: 'Rescue 5 spiderlings' },
-  { id: 'riptide', name: 'Riptide', colors: ['#233579', '#32f5ff'], goal: 'Escape High Tide' },
-  { id: 'orb', name: 'Spiny Orb Weaver', colors: ['#211934', '#ff3155'], goal: 'Rescue all 9 spiderlings' },
-  { id: 'peacock', name: 'Peacock Jumper', colors: ['#142470', '#21f8ff'], goal: 'Glide at 38 m/s' },
-  { id: 'tarantula', name: 'Red-knee Tarantula', colors: ['#392538', '#ff5325'], goal: 'Catch 10 moths' },
+  { id: 'bloom', name: 'Bloom', colors: ['#582052', '#ff548f'], goal: 'Finish 3 courses' },
+  { id: 'volt', name: 'Volt', colors: ['#123f37', '#b4ff31'], goal: '15,000 combo points' },
+  { id: 'eclipse', name: 'Eclipse', colors: ['#382268', '#e68bff'], goal: 'Night Flight mastery' },
+  { id: 'frost', name: 'Frost', colors: ['#183653', '#dbffff'], goal: '8 rescues + 10 perfects' },
+  { id: 'riptide', name: 'Riptide', colors: ['#233579', '#32f5ff'], goal: 'High Tide mastery' },
+  { id: 'orb', name: 'Spiny Orb Weaver', colors: ['#211934', '#ff3155'], goal: '9 rescues + 3 lines' },
+  { id: 'peacock', name: 'Peacock Jumper', colors: ['#142470', '#21f8ff'], goal: 'Glide 300 m nonstop' },
+  {
+    id: 'tarantula',
+    name: 'Red-knee Tarantula',
+    colors: ['#392538', '#ff5325'],
+    goal: '75 moths + 5 chases',
+  },
+  { id: 'widow', name: 'Black Widow', colors: ['#161225', '#ff1742'], goal: 'Level 10' },
+  { id: 'neon', name: 'Neon Current', colors: ['#1a1652', '#5dffda'], goal: 'Level 20' },
+  { id: 'regent', name: 'Solar Regent', colors: ['#601344', '#ffdb6c'], goal: 'Level 25' },
+  { id: 'koi', name: 'Koi', colors: ['#fff4d9', '#ff5d34'], goal: 'Weekly reward' },
 ]
 
 const [ink, gold] = looks[0].colors.map((hex) => new Color(hex))
@@ -23,13 +32,14 @@ function paint(source, fur, stripe) {
   const color = source.attributes.color.clone()
   geometry.attributes = { ...source.attributes, color }
   const tint = new Color()
+  const maxShade = 1 / Math.max(fur.r, fur.g, fur.b)
   for (let i = 0; i < color.count; i++) {
     const r = color.getX(i),
       g = color.getY(i),
       b = color.getZ(i)
     // blender/spider.py uses blue-black fur and orange-to-yellow bands.
     // Scale by the original shades to keep the tufts and highlights.
-    if (r < 0.2) tint.copy(fur).multiplyScalar(b / ink.b)
+    if (r < 0.2) tint.copy(fur).multiplyScalar(Math.min(b / ink.b, maxShade))
     else if (b < 0.2) {
       tint.copy(stripe).multiplyScalar(Math.min(1, 1 + g - gold.g))
       tint.lerp(white, Math.max(0, g - gold.g) * 0.65)
@@ -46,7 +56,8 @@ export function createLooks(root) {
   })
   const original = meshes.map((mesh) => mesh.geometry)
   const cache = new Map([[looks[0], original]])
-  return (id) => {
+  const abdomen = meshes.find((mesh) => mesh.name === 'Abdomen')
+  function setLook(id) {
     const look = looks.find((item) => item.id === id) ?? looks[0]
     if (!cache.has(look)) {
       const [fur, stripe] = look.colors.map((hex) => new Color(hex))
@@ -58,6 +69,8 @@ export function createLooks(root) {
     const shapes = cache.get(look)
     meshes.forEach((mesh, i) => (mesh.geometry = shapes[i]))
   }
+  setLook.update = (dt) => abdomen?.geometry.userData.animateMarkings?.(dt)
+  return setLook
 }
 
 export function lookBadge({ id, colors: [fur, stripe] }) {

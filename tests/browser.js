@@ -290,7 +290,9 @@ async function tower() {
 async function events() {
   await click('looks')
   await shot('looks')
-  assert.ok(await page.locator('[data-action=look-riptide]').isDisabled())
+  await click('look-riptide')
+  assert.match(await page.locator('#inspect').textContent(), /gold moth/)
+  assert.equal((await state()).look, 'gold')
   await click('back')
   await enter('daily')
   await fullscreen(true)

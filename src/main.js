@@ -1,6 +1,9 @@
 import './style.css'
 import './menus-mobile.css'
 import './touch.css'
+import './journal.css'
+import { Progress } from './progression.js'
+import { loadBoard } from './board.js'
 import { createGamepad } from './gamepad.js'
 import { createTouch } from './touch.js'
 import { buildStage } from './stage.js'
@@ -11,9 +14,9 @@ import { beginSling, launchSling } from './slingshot.js'
 import { Records } from './records.js'
 import { clearTrick, updateTrick } from './tricks.js'
 import { Combo } from './combo.js'
-import { courses, readBest, Run } from './courses.js'
+import { courses, Run } from './courses.js'
 import { dailyCourse } from './daily.js'
-import { tideCourse, classicTide } from './tide.js'
+import { tideCourse } from './tide.js'
 import { diveCourse, flightCourse, flightControls, launchFlight } from './flight.js'
 import { Ghost } from './ghost.js'
 import { earnedLooks, loadCollection, equip, items, rewardRun } from './collection.js'
@@ -36,6 +39,7 @@ const options = {
   sound: true,
   music: true,
   night: false,
+  weather: 'auto',
   track: true,
   reduceTilt: false,
   tips: true,
@@ -76,18 +80,26 @@ const keys = new Set()
 let trickTap = false
 const combo = new Combo()
 const rescue = new Rescue(options.rescued)
-options.flew ||= !!readBest(flightCourse)
 const invite = invitation(new URLSearchParams(location.search))
-options.escaped ||= !!readBest(tideCourse) || !!readBest(classicTide)
-options.raced ||=
-  options.flew || options.escaped || !!readBest(diveCourse) || courses.some((c) => readBest(c))
+const upgraded = !options.progress && (options.look !== 'gold' || !!options.owned)
+options.rescued = rescue.saved
 loadCollection(options, rescue.found.length)
 const records = new Records(options, persist)
+const progress = new Progress(options, records)
+let recapVisible = false,
+  boardBack = 'home'
+const availableLooks = () => earnedLooks(options)
 window.addEventListener('pagehide', () => records.flush())
-const availableLooks = () => earnedLooks(options, combo.best, rescue.found.length)
+function refreshDate() {
+  const previous = progress.data.day
+  progress.checkDay()
+  if (previous !== progress.data.day && ['home', 'missions'].includes(page)) menu()
+}
+window.addEventListener('focus', refreshDate)
+setInterval(refreshDate, 15000)
 let view
 function selectTab(slot = 'look') {
-  view = { slot, angle: 0, look: options.look, wing: options.wing, trail: options.trail }
+  view = { slot, upgraded, angle: 0, look: options.look, wing: options.wing, trail: options.trail }
 }
 if (!availableLooks().some((look) => look.id === options.look)) options.look = 'gold'
 const active = () => page === 'countdown' || page === 'playing'
@@ -107,19 +119,30 @@ const touch = mobile ? createTouch(actions) : null
 const pad = createGamepad(actions)
 let district = destinations[0]
 function menu() {
+  progress.checkDay()
   show(page, run, options, back, {
     map: stage?.map,
     position: p?.p,
     combo,
     rescue,
+    progress,
+    recapVisible,
     available: availableLooks(),
     view,
     invite,
   })
 }
 function change(name) {
-  if (['settings', 'controls', 'looks', 'races', 'map', 'records'].includes(name)) back = page
-  if (name === 'home') run = null
+  if (name === 'leaders') boardBack = page
+  if (
+    page !== 'leaders' &&
+    ['settings', 'controls', 'looks', 'races', 'map', 'records', 'missions'].includes(name)
+  )
+    back = page
+  if (name === 'home') {
+    recapVisible = page === 'pause' && !run && (progress.session.distance > 1 || progress.session.xp > 0)
+    run = null
+  }
   if (name === 'looks') selectTab()
   const leaveStudio = page === 'looks'
   page = name
@@ -202,7 +225,9 @@ function reset() {
   rig.reset(pitch)
   refreshAim()
 }
-function start(course, instant = false) {
+function start(course, instant = false, rival = null) {
+  progress.begin()
+  recapVisible = false
   combo.moths = 0
   district = destinations[0]
   run = course ? new Run(course) : null
@@ -213,6 +238,7 @@ function start(course, instant = false) {
   reset()
   if (run) {
     run.ghost = new Ghost(course, run.best)
+    if (rival?.id === course.id) run.rival = rival
     run.ghost.record(0, p)
     if (course.id === invite?.course.id) {
       run.target = invite.beat
@@ -233,6 +259,7 @@ async function init() {
   rig.records = records
   rig.lines = stage.lines
   rig.chases = stage.chases
+  rig.moths = stage.moths
   rig.night = Number(options.night)
   stage.resize(rig.camera)
   reset()
@@ -273,10 +300,26 @@ document.addEventListener('click', async (e) => {
   }
   playSound('ui')
   if (id === 'full') return full()
+  if (id === 'leaders' || id === 'post') {
+    change('leaders')
+    return loadBoard($('#board'), clock, id === 'post' ? run : null)
+  }
+  if (id === 'weather') {
+    const list = ['auto', 'clear', 'rain', 'meteors']
+    options.weather = list[(list.indexOf(options.weather) + 1) % list.length]
+    if (options.weather === 'meteors') {
+      options.night = true
+      $('#night').checked = true
+      if (rig) rig.night = 1
+    }
+    button.firstChild.textContent = options.weather + ' '
+    save()
+    return redrawMenu()
+  }
   if (
     id === 'explore' ||
     id.startsWith('race-') ||
-    ['flight', 'sunburst', 'tide', 'daily', 'accept'].includes(id)
+    ['flight', 'sunburst', 'tide', 'daily', 'accept', 'leader'].includes(id)
   ) {
     // Both requests need the original click. Fullscreen consumes activation,
     // so capture first, even when the city is still loading.
@@ -296,14 +339,17 @@ document.addEventListener('click', async (e) => {
     }
     if (id === 'accept') return start(invite.course)
     if (id === 'daily') return start(dailyCourse())
+    if (id === 'leader') return start(dailyCourse(), false, $('#board').rival)
     if (id === 'sunburst') return start(diveCourse)
     if (id === 'flight') return start(flightCourse)
     if (id === 'tide') return start(tideCourse)
     return start(id === 'explore' ? null : courses[Number(id.slice(5))])
   }
-  if (['home', 'races', 'settings', 'controls', 'looks', 'records'].includes(id)) change(id)
-  if (id.startsWith('look-') && availableLooks().some((l) => l.id === id.slice(5))) {
-    view.look = options.look = id.slice(5)
+  if (['home', 'races', 'settings', 'controls', 'looks', 'records', 'missions'].includes(id)) change(id)
+  if (page === 'looks' && id.startsWith('look-')) {
+    view.look = id.slice(5)
+    if (!availableLooks().some((l) => l.id === view.look)) return inspect(options, availableLooks(), view)
+    options.look = view.look
     stage?.setLook(options.look)
     save()
     menu()
@@ -361,13 +407,13 @@ document.addEventListener('click', async (e) => {
     )
     draw(1 / 60)
   }
-  if (id === 'back') change(back)
+  if (id === 'back') change(page === 'leaders' ? boardBack : back)
   if (id === 'resume') resume()
   if (id === 'reset') {
     reset()
     resume()
   }
-  if (id === 'retry') start(run.course, true)
+  if (id === 'retry') start(run.course, true, run.rival)
 })
 document.addEventListener('input', (e) => {
   const el = e.target
@@ -375,6 +421,10 @@ document.addEventListener('input', (e) => {
     options.sensitivity = +el.value
     $('#sval').textContent = options.sensitivity.toFixed(1) + '×'
   } else if (el.type === 'checkbox') options[el.id] = el.checked
+  if (el.id === 'night' && !options.night && options.weather === 'meteors') {
+    options.weather = 'auto'
+    $('[data-action=weather]').firstChild.textContent = 'auto '
+  }
   if (el.id === 'night' && rig && !nightFlight()) rig.night = Number(options.night)
   if (el.id === 'effects' || el.id === 'night') redrawMenu()
   save()
@@ -432,7 +482,10 @@ function releaseWeb(kind, timed = true) {
   if (!p?.release(kind, timed) || !timed) return
   if (!run && kind === 'swing') records.release(perfect)
   if (perfect) {
-    if (!run) combo.add('Perfect release')
+    if (!run) {
+      combo.add('Perfect release')
+      progress.event('perfect')
+    }
     notify('Perfect release!', 0.7)
     playSound('perfect')
   } else playSound('release')
@@ -464,7 +517,7 @@ function press(key, e = {}) {
     (active() || page === 'result' || page === 'pause')
   ) {
     e.preventDefault?.()
-    return start(run.course, true)
+    return start(run.course, true, run.rival)
   }
   if (key === 'KeyF') full()
   if (page === 'map' && (key === 'Escape' || key === 'KeyM')) return closeMap()
@@ -473,7 +526,7 @@ function press(key, e = {}) {
     if (active()) pause()
     else if (page === 'pause') resume()
     else if (page === 'result') change('home')
-    else if (page !== 'home') change(back)
+    else if (page !== 'home') change(page === 'leaders' ? boardBack : back)
     return
   }
   if (!active()) return
@@ -485,6 +538,7 @@ function press(key, e = {}) {
   }
   if (key === 'KeyN' && !nightFlight() && !e.ctrlKey && !e.metaKey) {
     options.night = !options.night
+    if (!options.night && options.weather === 'meteors') options.weather = 'auto'
     notify(options.night ? 'Moonlight' : 'Sunset', 1)
     save()
   }
@@ -518,7 +572,10 @@ function press(key, e = {}) {
   }
   const kicking = !!p.wall
   if (key === 'Space' && p.jump()) {
-    if (!run && kicking) combo.add('Wall kick')
+    if (!run && kicking) {
+      combo.add('Wall kick')
+      progress.event('kick')
+    }
     playSound(kicking ? 'kick' : 'jump')
     coach(1)
   }
@@ -533,6 +590,8 @@ function encounters() {
   if (line?.type === 'finish') {
     const pb = records.finishLine(line.line.id, line.time)
     combo.add('Secret line')
+    progress.session.dew += pb ? 5 : 2
+    progress.event('line', line.line.id)
     notify(line.line.name + ' · ' + clock(line.time) + (pb ? ' · New best! +5 Dew' : ' · +2 Dew'), 2.5)
     playSound('finish')
   } else if (line?.type === 'miss') {
@@ -543,9 +602,10 @@ function encounters() {
   }
   if (chase?.type === 'catch') {
     combo.add('Golden chase')
-    options.dew += 5
+    progress.dew(5)
     records.best.chases++
-    persist()
+    progress.event('chase')
+    records.flush()
     notify('Golden moth caught! +5 Dew', 1.8)
     playSound('finish')
   } else if (chase?.type === 'start') {
@@ -601,7 +661,10 @@ function step() {
   if (p.web?.perfect && !ready) playSound('ready')
   else if (p.web?.kind === 'swing' && p.web.firstTension === p.web.elapsed && p.v.lengthSq() > 20 ** 2)
     playSound('catch')
-  if (action === 'kick') playSound('kick')
+  if (action === 'kick') {
+    if (!run) progress.event('kick')
+    playSound('kick')
+  }
   if (action === 'board') {
     rig.settlePitch = -0.08
     notify(
@@ -625,34 +688,45 @@ function step() {
     trickTap = false
     if (trick) {
       combo.add(trick)
+      progress.event('trick')
       playSound('trick')
     }
     const lastScore = combo.score
     combo.step(STEP, p, action)
     if (combo.label === 'Near miss' && combo.score > lastScore) playSound('skim')
-    const catches = stage.moths.step(STEP, p.p)
+    const catches = stage.moths.step(STEP, p.p, !p.carrier && !stage.chases.active && !stage.lines.active)
     for (let i = 0; i < catches; i++) combo.add('Moth caught')
     if (catches) {
-      options.dew += catches
+      progress.dew(catches)
+      progress.event('moth', catches)
       options.moths += catches
-      if (options.moths >= 10 && options.moths - catches < 10) notify('Tarantula unlocked!', 2)
-      save()
+      if (stage.moths.platinum) {
+        progress.dew(14)
+        progress.event('platinum')
+        notify('Platinum moth! +15 Dew', 2)
+      }
+      records.flush()
       playSound('moth')
     }
-    if (!options.fastGlide && p.gliding && p.v.lengthSq() >= 38 * 38) {
-      options.fastGlide = true
-      save()
-      notify('Peacock unlocked!', 2)
-    }
     if (rescue.step(STEP, p.p, stage.boxes)) {
-      options.dew += 4
+      progress.dew(4)
       options.rescued = rescue.saved
-      save()
+      progress.event('rescue')
+      records.flush()
       playSound('rescue')
       combo.add('Spiderling saved')
     }
     encounters()
-    if (records.step(STEP, p, combo)) playSound('flow')
+    if (records.step(STEP, p, combo)) {
+      progress.event('flowStart')
+      playSound('flow')
+    }
+    progress.step(STEP, p, combo)
+    if ((progress.news || progress.unlocks.length) && !records.notice?.unlock) {
+      notify(progress.unlocks.length ? progress.unlocks.join(' + ') + ' unlocked!' : progress.news, 2)
+      progress.unlocks.length = 0
+      progress.news = ''
+    }
   } else if (survival() && stage.tideMoth.step(STEP, p.p) && !run.caughtAt) {
     run.caughtAt = run.time
     playSound('moth')
@@ -674,13 +748,8 @@ function step() {
       if (!run.failed) {
         if (run.time === run.best) run.ghost.save()
         rewardRun(options, run)
-        const previous = availableLooks()
-        options.raced = true
-        if (nightFlight()) options.flew = true
-        if (survival()) options.escaped = true
-        run.unlocked = availableLooks()
-          .filter((l) => !previous.includes(l))
-          .map((l) => l.name)
+        progress.finish(run)
+        run.unlocked = progress.unlocks
         save()
       }
       stage.draw(p, rig, run, 0)
@@ -691,9 +760,13 @@ function step() {
       p.facing.copy(UP)
       rig.settlePitch = 0.995
     }
-    const delta = run.ghost.checkpoint()
+    let delta = run.ghost.checkpoint()
+    if (run.rival) {
+      const leader = run.rival.previous?.[run.index - 1]
+      delta = Number.isFinite(leader) ? Math.round((run.time - leader) * 100) / 100 : null
+    }
     let detail = flight() ? '' : ' cleared'
-    if (options.ghost && delta !== null)
+    if ((run.rival || options.ghost) && delta !== null)
       detail =
         delta === 0
           ? ' · Level with ghost'
@@ -747,6 +820,7 @@ function draw(dt) {
 }
 function advance(seconds) {
   if (!active()) return
+  if (!run) progress.checkDay()
   acc += seconds
   while (acc + 1e-9 >= STEP && active()) {
     step()
@@ -830,6 +904,20 @@ window.render_game_to_text = () =>
     aim: aim?.error ?? coords(aim?.point),
     countdown: remaining,
     records: records.best,
+    weather: stage?.weather,
+    mastery: {
+      level: progress.level,
+      xp: progress.data.xp,
+      missions: progress.tasks,
+      done: progress.done,
+      counts: progress.data.counts,
+      week: progress.data.week,
+      session: progress.summary,
+    },
+    platinum:
+      !run && stage?.moths.rare
+        ? { remaining: stage.moths.rare.remaining, target: coords(stage.moths.rare.target) }
+        : null,
     chase:
       !run && stage?.chases.active
         ? { remaining: stage.chases.active.remaining, target: coords(stage.chases.active.target) }
@@ -875,8 +963,9 @@ window.render_game_to_text = () =>
       clean: run.clean,
       chain: run.chain,
       misses: run.misses,
-      ghost: options.ghost && run.ghost.available,
-      ghostPosition: options.ghost ? coords(run.ghost.at(run.time)?.p) : null,
+      rival: !!run.rival,
+      ghost: !!run.rival || (options.ghost && run.ghost.available),
+      ghostPosition: run.rival || options.ghost ? coords((run.rival ?? run.ghost).at(run.time)?.p) : null,
       target: run.target,
       next: coords(run.course.gates[run.index]?.center),
       gates: run.course.gates.length,

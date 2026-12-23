@@ -136,6 +136,8 @@ Press a controller button to activate it. The controls screen and movement tips 
 
 **Enhanced graphics** starts on for desktop and off for touch devices. You can change it in Settings. Press **N** or turn on **Moonlight** in Settings to see sunset turn to moonlight in the glass, on the spider and across the bay. Try the Ferris wheel at Carnival Pier for moving shadows on the boardwalk. Glide down from Zenith Row for a closer look at the lit rooms, balconies, fire escapes and rooftop gardens.
 
+**Weather** in Settings cycles through Auto, Clear, Rain and Meteors. Auto varies the sunset and brings a brief shower about every six minutes of play. Street sheen lingers as the rain clears. With Moonlight on, watch for shooting stars about every twelve minutes. Choosing Meteors turns on Moonlight. Returning to daylight switches that override to Auto. Weather is visual only, with one extra instanced draw during a shower and fewer rain streaks on phones.
+
 Switch enhanced graphics off in Settings for a lighter render. This skips the atmospheric and lens passes, HDR sky reflections, moving ride shadows, mirrored water, moving dust and petals, steam, canopy motion, rooftop parallax and puddle reflections. Surface textures, static shadows, the spider's rim light and the distant fog stay visible.
 
 - **Reduce camera tilt** softens rotations and disables speed-based widening, peripheral blur and color separation. Depth-of-field blur appears only behind menus. The reticle and timers stay sharp.
@@ -193,35 +195,56 @@ Choose a route and wait for the three-second countdown. Pass the gold checkpoint
 - At **gate 9**, turn left and zip up to the 112 m roof. At **gate 11**, turn right and take a running jump to the lower roof. Aim high at the pink stripes and zip into the final climb.
 - The flood accelerates after 26 seconds of rising. If a checkpoint goes underwater, press **T** for a fresh start. Failed attempts show your peak height and survival time. Only an escape saves a race time.
 
-Older links with a target time or height still open the six-gate **High Tide Classic**. The two routes keep separate records and ghosts. Escaping either one unlocks Riptide.
+Older links with a target time or height still open the six-gate **High Tide Classic**. The two routes keep separate records and ghosts. Riptide requires the full 14-gate event.
 
 **Ghost racing** starts after recording a personal best. A mint spider replays that route on future attempts and fades when you overlap. Each gate shows how far ahead or behind you are once your best has recorded split times. Improve an older record to add splits. Toggle the ghost and splits together in Settings. Replays sample motion at 15 Hz for runs up to five minutes. One shared replay slot holds the last daily record, and each date keeps its own time.
 
-**Copy challenge link** on the results screen gives a friend the same course with your target time, or a height to beat after a flood loss. A dated link still opens that day's route after midnight. If the browser blocks clipboard access, copy the selected link manually. These are friendly targets encoded in the URL. Your ghost and saved records stay on your device.
+**Copy challenge link** on the results screen gives a friend the same course with your target time, or a height to beat after a flood loss. A dated link still opens that day's route after midnight. If the browser blocks clipboard access, copy the selected link manually. These are friendly targets encoded in the URL. Copying a link leaves your ghost and records on your device.
+
+## Daily missions and mastery
+
+Open **Missions** from the title or pause menu to see three Open World goals. The set changes at midnight UTC. One goal focuses on movement, one on technique, and one on hunting moths or finishing a secret line. For help finding a line, check **Records**. For a golden chase, sprint along the terraces in Lantern Park.
+
+- Each completed mission gives 35 XP. Finish all three on one day for an extra 90 XP and 8 Dew. Progress saves across sessions in the same browser.
+- Complete the set on **any three days** in the same Monday–Sunday UTC week. You get that week's cosmetic automatically. The rotation skips owned rewards until you have the Pearl Ripple trail, Owl Moth wings and Koi spider. Later weeks pay 30 Dew. Missing a day costs nothing.
+- Gain XP through Open World travel, perfect releases, Flow, catches, rescues, secret lines and race finishes. Gold and personal bests earn extra XP. Ride motion, resets and map travel give no distance credit. The mastery track ends at level 25. All rewards are cosmetic.
+- **Platinum moths** appear after about 90 seconds of moving outside other activities. Follow the 25-second marker to catch the larger silver moth for 15 Dew. The next one takes at least 150 more seconds of movement. Fast travel cannot reset the cooldown.
+- Pause to see your session distance, completed air tricks, distinct records improved, Dew earned and XP toward the next level. Returning to the title shows a recap when space allows.
+
+**Daily race leaderboard** is optional. GitHub Pages and the downloadable file keep times and personal ghosts local. To try shared standings, run `npm run build` then `npm run board` and open [the local game](http://127.0.0.1:8787/). Choose **Post time & ghost** on the daily results screen to send that run under a random alias. Select **Daily leaderboard** in Missions to see the top ten, your rank and the option to race the leading ghost. The board accepts today's clean runs up to five minutes. Checkpoint teleports may invalidate a replay. See the [server guide](server/README.md) for hosting, privacy and validation limits.
 
 ## Your spider
 
-Open **Spider** on the title or pause screen. Hover over a spider to preview its markings and drag the 3D model to turn it. Click an unlocked spider to equip it. All spiders use identical movement, hitboxes and web physics.
+Open **Spider** on the title or pause screen. Hover over or select a locked spider to preview its markings and see your progress. Drag the 3D model to turn it. Click an unlocked spider to equip it. All spiders use identical movement, hitboxes and web physics.
 
-Sunspot is available from the start. Finish a timed event for Bloom, score a 1,000-point Open World combo for Volt and escape High Tide for Riptide. Finish Night Flight for Eclipse and rescue any five spiderlings for Frost.
+Sunspot is the starter. **This update relocks the other original spiders once for everyone.** Earn them again through the new goals below. Your rescued spiderlings still count. Personal bests, saved ghosts, lifetime statistics, Dew, wings, trails and settings stay in place. The new skin counters start fresh, so an old record alone cannot unlock a spider.
 
 | Spider | How to unlock |
 | --- | --- |
-| Peacock Jumper | Reach 38 m/s while gliding in Open World. Run off Zenith Row with V held and aim steeply down. |
-| Red-knee Tarantula | Catch 10 gold moths across Open World sessions. |
-| Spiny Orb Weaver | Rescue all nine spiderlings. |
+| Bloom | Finish three different timed courses. All daily routes count as one course. |
+| Volt | Score 15,000 points in one Open World combo. Reach ×8 Flow and vary your moves. |
+| Eclipse | Finish Night Flight within 21 s with at least 12 bullseyes in that run. |
+| Frost | Rescue eight spiderlings and make ten perfect swing releases in Open World. |
+| Riptide | Catch the gold moth and finish High Tide within 26 s in the same run. |
+| Spiny Orb Weaver | Rescue all nine spiderlings and complete three different secret lines. |
+| Peacock Jumper | Glide 300 m without folding the wings. Try the 268 m launch at Zenith Row. |
+| Red-knee Tarantula | Catch 75 moths and win five golden chases. |
+| Black Widow | Reach level 10. |
+| Neon Current | Reach level 20 for animated markings. |
+| Solar Regent | Reach level 25. |
+| Koi | Complete the three-day weekly goal when Koi is featured. |
 
 **Dew** is earned in-game. A gold moth gives 1 Dew and each new rescue gives 4. Completing a timed event gives 5 Dew, or 8 for a new personal best including your first finish. Previous saves get credit for rescues already completed. Select a style in **Wings** or **Trails** to preview it, then use **Unlock & equip** to spend Dew. Re-equipping owned items is free.
 
-- **Wings** include the original Silk, Monarch (8 Dew), Aurora (12), Dragon (18) and Starling (100 m glide).
-- **Trails** include Silk, Nova (5 Dew), Blaze (10), Prism (15) and Comet (reach Flow). They appear at speed in third person with enhanced graphics enabled and reduced tilt off.
+- **Wings** include the original Silk, Monarch (8 Dew), Aurora (12), Dragon (18), Starling (100 m glide), Luna (level 15) and Owl Moth (weekly).
+- **Trails** include Silk, Nova (5 Dew), Blaze (10), Prism (15), Comet (reach Flow), Pulse (level 5) and Pearl Ripple (weekly). They appear at speed in third person with enhanced graphics enabled and reduced tilt off.
 - The new bodies use custom geometry attached to the original Blender joints. The wing and trail patterns are rendered with shaders. All choices are cosmetic.
 
 Each course's fastest time doubles as its completion record. Times and settings use localStorage. They stay in the same browser profile and origin. Private browsing, blocked storage or moving a standalone file may prevent persistence. No accounts, backend, external APIs or paid services are required.
 
 ## Run from source
 
-Use Node.js 22.12+ and npm. The project uses Three.js, JavaScript modules and Vite. All runtime assets are bundled locally.
+Use Node.js 22.13+ and npm. The project uses Three.js, JavaScript modules and Vite. All runtime assets are bundled locally.
 
 ```sh
 npm ci
@@ -277,7 +300,12 @@ npm run test:touch
 npm run test:sunburst
 npm run test:gamepad
 npm run test:flow
+npm run test:progress
+npm run build
+npm run test:board
 ```
+
+The progress suite starts from a legacy save and checks a re-earned skin, an air trick at a daily and weekly threshold, weather changes, the recap, equipment persistence and UTC rollover. The board suite uses an in-memory database and two isolated browser profiles.
 
 For the browser suites, leave `npm run dev` running in another terminal or set `GAME_URL` to the preview URL or absolute file URL of the standalone game. The browser suite uses an isolated profile and writes screenshots to `output/browser/` and `output/flight-qa/`. The Flow suite checks tricks, interrupted spins, in-flight scoring, a golden moth chase and milestone cosmetics after a reload. The Sunburst suite checks a three-miss failure, a gold finish in both views, bonus Dew, the challenge link and a saved ghost. The controller suite simulates a standard gamepad, including a mid-swing disconnect. The night suite completes all nine rescues, tests dives and pull-ups in both views, spends Dew on cosmetics, checks flight failure and recovery, shares an aerial best, verifies unlocks after a reload and checks the synth mix with an offline audio render. The ride suite checks moving anchors, boarding, camera modes, release, jump and reset, with screenshots in `output/ride-qa/`. The `?manual` URL parameter freezes the normal animation clock for scripted input. The tests use `window.advanceTime(ms)` to step the same simulation and `window.render_game_to_text()` to inspect it.
 
@@ -293,7 +321,7 @@ For the browser suites, leave `npm run dev` running in another terminal or set `
 - `districts.js`, `viaduct.js` and `skypark.js` add the port, terraces, suspension bridge and rooftop walks. `map.js` draws the island from the same footprints the game uses for traversal.
 - `zenith.js`, `gardens.js`, `carnival.js` and `ember.js` define the four outer districts. `architecture.js` places climbable roof extensions and trim. `facades.js`, `streets.js` and `murals.js` paint the windows, shops and illuminated signs.
 - `rides.js` drives the wheel and train at the same fixed step as the spider. It sweeps rays against oriented boxes in the ride’s local coordinates. `rideArt.js` draws from the same transforms. `midway.js` paints ten original midway booths and entrance marquees. `roofArt.js` creates the district roof materials and stencils.
-- `glide.js` exchanges altitude and airspeed. `collection.js` handles unlocks, Dew and ownership. `species.js` adds new spider shapes. `wardrobe.js` and `studio.js` provide the live preview.
+- `glide.js` exchanges altitude and airspeed. `collection.js` handles Dew and ownership. `progression.js` tracks the new skin challenges, XP, missions and weekly goals. `species.js` adds new spider shapes. `wardrobe.js` and `studio.js` provide the live preview.
 - `courses.js` owns checkpoints, times and records. `daily.js` sets the calendar routes, `tide.js` defines the escape and renders the flood, and `ghost.js` animates a second copy of the rig. `looks.js` recolors the original spider's fur. `share.js` validates shared challenges.
 - `wings.js` stretches procedural silk between eight animated toes on the original Blender rig. `wake.js` trails the wingtips at speed. `flight.js` defines air currents and tests crossings of the actual ring plane. `hoops.js` shades the rings.
 - `rescue.js` checks flybys against city geometry and draws a family of tiny animated spiders with instanced shapes. `night.js` blends sky, fog and lights. `music.js` schedules an original 32-bar Web Audio score.

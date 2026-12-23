@@ -1,3 +1,5 @@
+import { journal, journalButton, recap } from './journal.js'
+import { boardUrl } from './board.js'
 import { lines } from './lines.js'
 import { scorecard } from './scorecard.js'
 import { asset } from './assets.js'
@@ -21,11 +23,11 @@ const small = (id, graphic, label) =>
   `<button class="link" data-action="${id}">${icon(graphic)}${label}</button>`
 const links = `<div class="links">${small('controls', 'keyboard', 'Controls')}<i></i>${small('looks', 'silk', 'Spider')}<i></i>${small('records', 'cup', 'Records')}<i></i>${small('settings', 'gear', 'Settings')}</div>`
 const dayLabel = (c) => (c.day ? 'Daily · ' + c.day : c.type)
-function dailyButton() {
+function dailyButton(progress) {
   const daily = dailyCourse()
   const best = readBest(daily)
-  return `<button class="today" data-action="daily">${icon('day')}<span><small>Daily challenge</small>${daily.name}</span>
-    <b>${best ? icon('check') + clock(best) : 'Play' + icon('arrow')}</b></button>`
+  return `<div class="dailyRow"><button class="today" data-action="daily"><span><small>Daily challenge</small>${daily.name}</span>
+    <b>${best ? clock(best) : icon('arrow')}</b></button>${journalButton(progress)}</div>`
 }
 const back = small('back', 'back', 'Back')
 const home = button('home', 'home', 'Main menu')
@@ -120,7 +122,7 @@ export function show(
   run,
   options,
   previous,
-  { map, position, combo, rescue, available, invite, view },
+  { map, position, combo, rescue, available, invite, view, progress, recapVisible },
 ) {
   const screen = $('#screen')
   const pad = document.documentElement.classList.contains('gamepad')
@@ -130,7 +132,7 @@ export function show(
   const game = ['playing', 'countdown'].includes(page)
   const backdrop =
     ['pause', 'result', 'map'].includes(page) ||
-    (previous === 'pause' && ['settings', 'controls', 'records'].includes(page))
+    (previous === 'pause' && ['settings', 'controls', 'records', 'missions'].includes(page))
   $('#art').hidden = game || backdrop || page === 'looks'
   $('#hud').hidden = !game
   $('#tools').hidden = game
@@ -157,8 +159,8 @@ export function show(
     ${button('explore', 'globe', 'Open World', true)}
     ${button('races', 'cup', 'Races &amp; Challenges')}
     <div class="featured">${button('tide', 'tide', 'High Tide')}${button('flight', 'wings', 'Night Flight')}</div>
-    ${dailyButton()}
-    ${links}</div>`
+    ${dailyButton(progress)}
+    ${links}</div>${recapVisible ? '<aside class="wrapup">' + recap(progress, 'Session recap') + '</aside>' : ''}`
   if (page === 'invite') {
     const { course, beat, height } = invite
     screen.innerHTML = panel(
@@ -174,6 +176,27 @@ export function show(
     screen.innerHTML = wardrobe(options, available, view, back)
     inspect(options, available, view)
   }
+  if (page === 'missions')
+    screen.innerHTML = panel(
+      'Daily missions',
+      journal(progress) +
+        '<div class="eventLinks">' +
+        back +
+        (boardUrl && previous !== 'pause' ? small('leaders', 'cup', 'Daily leaderboard') : '') +
+        '</div>',
+    )
+  if (page === 'leaders')
+    screen.innerHTML = panel(
+      'Daily leaderboard',
+      '<h2>' +
+        dailyCourse().name +
+        ' · ' +
+        dailyCourse().day +
+        '</h2><div id="board" aria-live="polite"></div><div class="eventLinks">' +
+        back +
+        small('daily', 'day', 'Play daily') +
+        '</div>',
+    )
   if (page === 'records')
     screen.innerHTML = panel('Personal records', scorecard(options, combo, lines, clock) + back)
   if (page === 'races')
@@ -214,6 +237,7 @@ export function show(
           `<label>${text}<input type="checkbox" id="${id}" ${options[id] ? 'checked' : ''}></label>`,
       )
       .join('')}
+      <div class="weatherPick">Weather <button class="link" data-action="weather">${options.weather} ${icon('arrow')}</button></div>
     </div>` + back,
     )
   if (page === 'controls')
@@ -222,18 +246,18 @@ export function show(
       `<div class="controls">${(pad ? padControls : touch ? touchControls : controls)
         .map(([key, label]) => `<div><kbd>${key}</kbd>${label}</div>`)
         .join('')}</div>
-    <p>${pad ? 'Use either stick to steer through Sunburst Dive. In Open World, hold RB and look down for speed or up to climb.' : touch ? 'Hold Swing or Zip and drag toward a gold target to catch it. For a first glide, open the map and launch from Zenith Row.' : 'Aim at a gold reticle to fire. Release a swing on the gold flash for extra speed. E cancels a web. Open World · Rescue five spiderlings to unlock Frost. Use M to launch from Zenith Row. Press a gamepad button to use a controller.'}</p>` +
+    <p>${pad ? 'Use either stick to steer through Sunburst Dive. In Open World, hold RB and look down for speed or up to climb.' : touch ? 'Hold Swing or Zip and drag toward a gold target to catch it. For a first glide, open the map and launch from Zenith Row.' : 'Aim at a gold reticle to fire. Release a swing on the gold flash for extra speed. E cancels a web. Open World · Rescue eight spiderlings and time ten perfect releases for Frost. Use M to launch from Zenith Row. Press a gamepad button to use a controller.'}</p>` +
         back,
     )
   if (page === 'pause')
     screen.innerHTML = panel(
       'Paused',
-      `${!run && combo.best ? `<h2>Best combo · ${combo.best.toLocaleString()} pts</h2>` : ''}
+      `${!run ? recap(progress, 'This session') : ''}
       <div class="stack">
     ${button('resume', 'play', 'Resume', true)}
     ${touch && run && (run.water === null || run.spawn.position.y > run.water) ? button('reset', 'flag', 'Last checkpoint') : ''}
     ${run ? restart + button('races', 'flag', 'Change course') : button('map', 'globe', 'City map') + button('reset', 'reset', 'Respawn')}
-    ${home}${links}</div>`,
+    ${home}${!run ? journalButton(progress) : ''}${links}</div>`,
     )
   if (page === 'result') {
     const tide = run.water !== null
@@ -262,10 +286,11 @@ export function show(
       ${run.failed ? 'Gate ' + run.index + ' of ' + run.course.gates.length : (run.newBest ? 'New personal best!' : 'Best ' + clock(run.best)) + ' &nbsp; / &nbsp; Gold ' + clock(run.course.gold)}
       ${run.course.type === 'Flight' ? '<br>' + (run.clean ?? 0) + ' / ' + run.course.gates.length + ' bullseyes' : ''}
       ${verdict ? '<br>' + verdict : ''}
-      ${run.reward ? '<br><strong class="unlock">+' + run.reward + ' Dew · ' + options.dew + ' saved</strong>' : ''}
+      ${run.reward ? '<br><strong class="unlock">+' + run.reward + ' Dew · ' + options.dew + ' saved' + (run.xp ? ' · +' + run.xp + ' XP' : '') + '</strong>' : ''}
       ${run.unlocked?.length ? '<br><strong class="unlock">Unlocked · ' + run.unlocked.join(' + ') + '</strong>' : ''}
     </p>
     <div class="stack">${button('retry', 'reset', pad ? 'Retry · D-pad ↓' : touch ? 'Retry' : 'Retry · T', true)}${button('share', 'share', 'Copy challenge link')}
+      ${boardUrl && !run.failed && run.course.day && run.course.day === dailyCourse().day ? '<div class="post">' + small('post', 'cup', 'Post time & ghost') + small('leaders', 'flag', 'Top 10') + '<small>Public replay · Random alias</small></div>' : ''}
       <input id="shareLink" aria-label="Copy this challenge link" hidden readonly>
       <div class="eventLinks">${small('races', 'flag', 'Change course')}${small('home', 'home', 'Main menu')}</div></div>`,
     )

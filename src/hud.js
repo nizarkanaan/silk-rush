@@ -132,15 +132,14 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
         : 'Draw · ' + Math.floor(charge * 100) + '%'
   streak.hidden = !!run || !combo.time
   if (!streak.hidden) {
-    const result = combo.score + combo.label + combo.unlocked
+    const result = combo.score + combo.label
     if (streak.dataset.score !== result) {
       streak.dataset.score = result
       streak.classList.toggle('flow', combo.flow)
       streak.querySelector('strong').textContent = combo.flow ? 'Flow' : '×' + combo.multiplier
       streak.querySelector('b').textContent =
         combo.score.toLocaleString() + (combo.flow ? ' · 2× pts' : ' pts')
-      streak.querySelector('small').textContent =
-        combo.label + (combo.unlocked && !combo.flow ? ' · Volt unlocked!' : '')
+      streak.querySelector('small').textContent = combo.label
     }
     streak.querySelector('i').style.transform = 'scaleX(' + combo.time / LINK_TIME + ')'
   }
@@ -187,28 +186,29 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
       '<span><strong>' +
       rescue.last.name +
       ' rescued! +4 Dew</strong><small>' +
-      (rescue.found.length === 5
-        ? '5 home · Frost unlocked'
-        : rescue.complete
-          ? 'Family reunited · Orb weaver unlocked'
-          : rescue.found.length +
-            (mobile || pad ? ' / 9 home · Check map' : ' / 9 home · M to find the others')) +
+      (rescue.complete
+        ? 'Family reunited · All 9 home'
+        : rescue.found.length +
+          (mobile || pad ? ' / 9 home · Check map' : ' / 9 home · M to find the others')) +
       '</small></span>'
   }
   const chase = rig.chases.active
+  const rare = rig.moths.rare
   const line = rig.lines.active
   const nearby = rig.lines.nearby
-  if (!run && (chase || line || nearby)) {
-    const objective = chase || line || nearby
+  if (!run && (chase || line || rare || nearby)) {
+    const objective = chase || line || rare || nearby
     const title = chase
       ? 'Gold moth · ' + Math.ceil(chase.remaining) + 's'
       : line
         ? line.index + 1 + ' / ' + line.total + ' · ' + clock(line.time).slice(0, -1)
-        : nearby.line.name
+        : rare
+          ? 'Platinum · ' + Math.ceil(rare.remaining) + 's'
+          : nearby.line.name
     marker.hidden = false
     placeMarker(objective.target.clone(), rig, title, !!line)
     if (line) marker.classList.add('diamond')
-    else if (nearby && !chase) marker.classList.add('entry')
+    else if (nearby && !chase && !rare) marker.classList.add('entry')
     // Don't cover the moth, or the sight line through a gate.
     marker.classList.add('pursuit')
   } else if (!run) {
@@ -241,9 +241,11 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
       ? 'Beat ' + clock(run.target / 100)
       : run.targetHeight
         ? 'Beat ' + run.targetHeight + ' m'
-        : rig.options.ghost && run.ghost.available
-          ? 'Ghost ' + clock(run.best)
-          : ''
+        : run.rival
+          ? 'Leader ' + clock(run.rival.best)
+          : rig.options.ghost && run.ghost.available
+            ? 'Ghost ' + clock(run.best)
+            : ''
     timer.innerHTML =
       (flood
         ? '<small class="' +
@@ -342,6 +344,7 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
   if (!run && rig.options.tips && !perfect && !sling && !p.wall) {
     if (line) tip = line.line.goal + (line.line.swings ? ' · ' + line.swings + '/' + line.line.swings : '')
     else if (chase) tip = 'Catch the golden moth · +5 Dew'
+    else if (rare) tip = 'Catch the platinum moth · +15 Dew'
     else if (nearby && !p.web) tip = 'Secret line · ' + (nearby.line.approach ?? nearby.line.goal)
   }
   if (!mobile && !pad && !locked && !fallback)

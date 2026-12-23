@@ -11,6 +11,7 @@ export class Records {
     this.best.lines = {}
     for (const [id, time] of Object.entries(saved.lines ?? {}))
       if (Number.isFinite(time) && time > 0) this.best.lines[id] = time
+    this.improved = new Set()
     this.dirty = false
     this.saveIn = 0
   }
@@ -56,6 +57,7 @@ export class Records {
     if (value < minimum) this.announced.delete(key)
     if (!this.improve(key, value) || value < minimum) return
     if (!this.announced.has(key)) {
+      this.improved.add(key)
       this.announced.add(key)
       if (!this.notice) this.notice = { key, label, unit, left: 2 }
     }
@@ -63,14 +65,19 @@ export class Records {
 
   release(perfect) {
     this.perfect = perfect ? this.perfect + 1 : 0
-    if (this.improve('perfect', this.perfect))
+    if (this.improve('perfect', this.perfect)) {
+      this.improved.add('perfect')
       this.announce(this.perfect + ' perfect ' + (this.perfect === 1 ? 'release' : 'releases'))
+    }
   }
 
   finishLine(id, time) {
     const lines = this.best.lines
     const improved = !(lines[id] > 0) || time < lines[id]
-    if (improved) lines[id] = time
+    if (improved) {
+      lines[id] = time
+      this.improved.add(id)
+    }
     this.options.dew += improved ? 5 : 2
     this.dirty = true
     this.flush()
@@ -81,6 +88,7 @@ export class Records {
     if (this.notice && (this.notice.left -= dt) <= 0) this.notice = null
     const speed = p.carrier ? 0 : p.v.length()
     const travel = p.carrier ? 0 : this.previous.distanceTo(p.p)
+    this.travel = travel
     this.previous.copy(p.p)
     // A short grace period keeps a wall kick or tight turn in the same line.
     this.slow = speed < 5 ? this.slow + dt : 0
@@ -96,6 +104,7 @@ export class Records {
       if (combo.best >= 500 && !this.announced.has('combo')) {
         this.announce('Combo · ' + combo.best.toLocaleString() + ' pts')
         this.announced.add('combo')
+        this.improved.add('combo')
       }
     }
     if (!combo.time) this.announced.delete('combo')

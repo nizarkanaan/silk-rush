@@ -50,6 +50,28 @@ export function createMoths(scene, boxes, paths = loops) {
   const closest = new T.Vector3(),
     ray = new T.Vector3()
   let clock = 0
+  // Promote an existing moth on a known clear path. The timer only runs
+  // during moving, unoccupied Open World play, never on a race course.
+  let rare = null,
+    next = 90,
+    platinum = false
+  function rareStep(dt, position) {
+    if (rare) {
+      rare.remaining -= dt
+      if (rare.remaining <= 0) rare = null
+      return
+    }
+    if (position.distanceToSquared(previous) < dt * dt || (next -= dt) > 0) return
+    let range = 110 ** 2
+    for (const moth of moths) {
+      const d = moth.pos.distanceToSquared(position)
+      if (moth.wait <= 0 && d > 12 ** 2 && d < range) {
+        range = d
+        rare = { moth, target: moth.pos, remaining: 25 }
+      }
+    }
+    next = rare ? 150 : 2
+  }
 
   function reset(position, restart = false) {
     previous.copy(position)
@@ -61,7 +83,9 @@ export function createMoths(scene, boxes, paths = loops) {
       }
     }
   }
-  function step(dt, position) {
+  function step(dt, position, free = false) {
+    platinum = false
+    if (free) rareStep(dt, position)
     clock += dt
     path.end.copy(position)
     let caught = 0
@@ -79,6 +103,10 @@ export function createMoths(scene, boxes, paths = loops) {
       else path.closestPointToPoint(m.pos, true, closest)
       const gap = ray.subVectors(m.pos, closest).length()
       if (gap > radius || cast(boxes, closest, ray.normalize(), gap)) continue
+      if (m === rare?.moth) {
+        platinum = true
+        rare = null
+      }
       m.wait = cooldown
       caught++
     }
@@ -108,7 +136,9 @@ export function createMoths(scene, boxes, paths = loops) {
   const root = new T.Object3D(),
     part = new T.Object3D(),
     point = new T.Vector3()
-  const gold = new T.Color(0xffbb1d).multiplyScalar(1.8),
+  const silver = new T.Color(0xd9fbff).multiplyScalar(2),
+    violet = new T.Color(0xb79bff).multiplyScalar(1.5)
+  const honey = new T.Color(0xffbb1d).multiplyScalar(1.8),
     mint = new T.Color(0x6affdd).multiplyScalar(1.6)
   const ink = new T.Color(0x321634),
     amber = new T.Color(0xff7338)
@@ -129,6 +159,9 @@ export function createMoths(scene, boxes, paths = loops) {
       const flash = (cooldown - m.wait) / 0.32
       if (m.wait > 0 && flash >= 1) continue
       const beat = clock * 32 + i
+      const special = m === rare?.moth
+      const gold = special ? silver : honey
+      root.scale.setScalar(special ? 1.85 : 1)
       root.position.copy(m.pos)
       if (m.wait > 0) {
         root.rotation.y = 0
@@ -154,7 +187,7 @@ export function createMoths(scene, boxes, paths = loops) {
       piece(ink, 0, 0, 0, 0.072, 0.075, 0.21)
       piece(gold, 0, 0, -0.12, 0.067, 0.069, 0.06)
       for (const s of [-1, 1]) {
-        piece(amber, s * 0.18 * reach, 0.18 * lift, -0.095, 0.19, 0.038, 0.14, s * flap)
+        piece(special ? violet : amber, s * 0.18 * reach, 0.18 * lift, -0.095, 0.19, 0.038, 0.14, s * flap)
         piece(gold, s * 0.28 * reach, 0.28 * lift, 0.08, 0.265, 0.04, 0.17, s * flap)
         piece(mint, s * 0.425 * reach, 0.425 * lift, 0.09, 0.05, 0.051, 0.076, s * flap)
       }
@@ -173,5 +206,16 @@ export function createMoths(scene, boxes, paths = loops) {
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   }
-  return { reset, step, nearest, draw }
+  return {
+    reset,
+    step,
+    nearest,
+    draw,
+    get rare() {
+      return rare
+    },
+    get platinum() {
+      return platinum
+    },
+  }
 }

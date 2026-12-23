@@ -56,27 +56,32 @@ export const keyDirection = new Vector3(-1.16, 0.69, -1).normalize()
 export function createNight(scene, sky, sun) {
   const ambient = scene.children.find((child) => child.isHemisphereLight)
   sky.material.uniforms.night = nightMix
+  sky.material.uniforms.rain = { value: 0 }
+  sky.material.uniforms.tone = { value: 0 }
   sky.material.uniforms.keyDirection = { value: keyDirection }
   sky.material.uniforms.clouds = { value: cloudField() }
   // Opaque geometry has already filled the depth buffer before the sky pass.
   sky.renderOrder = 1
   const palette = [
-    [sun.color, 0xaadfff],
-    [ambient.color, 0x99bfff],
-    [ambient.groundColor, 0x9f82e1],
-    [scene.fog.color, 0x623e99],
-  ].map(([color, target]) => [color, color.clone(), new Color(target)])
+    [sun.color, 0xaadfff, 0xffb2b8, 0xffda8a, 0xbbd5ff],
+    [ambient.color, 0x99bfff, 0xfdd7ff, 0xfff4e2, 0xb3c7ee],
+    [ambient.groundColor, 0x9f82e1, 0xb497c9, 0xba9ea5, 0x907faf],
+    [scene.fog.color, 0x623e99, 0xce83b1, 0xe9aa8f, 0x9d9fc7],
+  ].map(([color, ...colors]) => [color, color.clone(), ...colors.map((hex) => new Color(hex))])
   const power = sun.intensity
-  let previous
-  return (amount, dt, camera) => {
+  return (amount, { rain, sunset }, camera) => {
     // A high camera looks through clear air before reaching street-level
     // haze. Hold the foreground colour longer to keep the next roof readable.
     scene.fog.near = 48 + 122 * MathUtils.smoothstep(camera.position.y, 40, 248)
     const t = MathUtils.clamp(amount, 0, 1)
-    if (t === previous) return
-    previous = nightMix.value = t
-    for (const [color, start, end] of palette) color.lerpColors(start, end, t)
-    sun.intensity = MathUtils.lerp(power, 1.45, t)
+    nightMix.value = t
+    sky.material.uniforms.tone.value = sunset
+    sky.material.uniforms.rain.value = rain
+    for (const [color, start, end, rose, amber, cloud] of palette) {
+      color.lerpColors(start, sunset < 0 ? rose : amber, Math.abs(sunset))
+      color.lerp(cloud, rain).lerp(end, t)
+    }
+    sun.intensity = MathUtils.lerp(power, 1.45, t) * (1 - 0.36 * rain)
   }
 }
 
@@ -85,7 +90,7 @@ export function createNight(scene, sky, sun) {
 export const skyFragment = `
   varying vec3 ray;
   uniform vec3 keyDirection;
-  uniform float drift, night;
+  uniform float drift, night, tone, rain;
   uniform sampler2D clouds;
   float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.54);}
   float noise(vec2 uv){
@@ -184,6 +189,9 @@ export const skyFragment = `
     sky+=vec3(.21,.109,.042)*beam*exp(-dist*2.15)*(1.-cover*.68);
     sky+=vec3(.54,.196,.019)*exp(-dist*2.9)+vec3(1.17,.58,.14)*exp(-dist*9.);
     sky+=vec3(1.84,1.29,.85)*(1.-smoothstep(.068,.070,dist));
+    // Berry pink through apricot. Cool showers use the same moving cloud
+    // field, retaining the warm sliver of daylight nearest the horizon.
+    sky*=vec3(1.,1.+.41*tone,1.-.38*tone);
     if(night>.0) {
       vec3 axis=light;
       vec3 east=normalize(cross(axis,vec3(0.,1.,0.)));
@@ -205,6 +213,8 @@ export const skyFragment = `
       dusk=mix(dusk,veil,cover*.56*(1.-.82*smoothstep(.15,.77,h)));
       sky=mix(sky,dusk,smoothstep(0.,1.,night));
     }
+    vec3 storm=mix(vec3(.14,.19,.35),vec3(.041,.042,.129),night)*(.52+.9*lit+.4*detail);
+    sky=mix(sky,storm,rain*(.44+.37*smoothstep(.02,.31,h)));
     // When gliding above the skyline the underside of the sky meets the
     // distant water. Fade into the exact far-water colour before the seam.
     vec3 haze=mix(vec3(.67,.34,.40),vec3(.114,.052,.30),night);
