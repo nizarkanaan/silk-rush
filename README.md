@@ -6,6 +6,8 @@ Start as a gold-striped jumping spider in a city of nine districts. Race up a sk
 
 **[Play Silk Rush in your browser](https://nizarkanaan.github.io/silk-rush/)** · [Today's challenge](https://nizarkanaan.github.io/silk-rush/?race=daily) · [High Tide](https://nizarkanaan.github.io/silk-rush/?race=tide-peak) · [Night Flight](https://nizarkanaan.github.io/silk-rush/?race=flight)
 
+**On a phone**, open the link in a WebGL 2 browser. Touch controls appear automatically. Play in portrait or turn the phone sideways for a wider view. Start in Open World and hold **Swing** from the starting roof. When the mint ring fills and flashes gold, lift your thumb.
+
 ![Nine in-game views of Silk Rush, from the Downtown clock tower to the industrial canal](docs/districts.jpg)
 
 **[Download Silk Rush.html](https://github.com/nizarkanaan/silk-rush/raw/refs/heads/main/dist/Silk%20Rush.html)** and open it in a desktop browser with WebGL 2. If you cloned the repository, open `dist/Silk Rush.html` directly. This single file contains the game, models, artwork and fonts. It works offline. If you have only the source files, build it with the commands below.
@@ -35,15 +37,34 @@ In third person, rotate the camera to the side during a swing to see the thread 
 
 **Try this from the Downtown starting roof.** Without turning, hold **left mouse** as soon as you enter Open World. You can catch the first gold moth on the way out. Release when the web flashes gold, then tap **Space** at the wall to kick off it.
 
-- **Perfect release** gives a little lift and up to 4.5 m/s of extra speed. Look for **Release!** near the bottom of a fast swing. You can always let go early or late and keep your momentum.
+- **Perfect release** gives a little lift and up to 4.5 m/s of extra speed. A mint ring fills as a fast swing approaches its low point. **Release!** appears when descent turns to ascent. You have up to 0.34 seconds to release while rising, ending earlier if you hit something or the arc ends. You can always let go early or late and keep your velocity.
 - **Slingshot** by aiming at a broad surface from a roof, street or wall. Hold **Q** to brace and draw two strands. Release for a short launch or wait 0.7 seconds for full power. Press **E** to cancel.
 - **Dive** with **X** or **Ctrl** in the air with no web attached. After dropping a couple of metres, fire a swing to turn some of that fall into forward speed. On Mac, **X** avoids Control-click.
+
+The speedometer includes vertical speed in free flight. A taut web redirects a dive into the arc, and sprinting into a zip landing carries the pull into your next stride. For a precise grip, stop steering before arrival. In High Tide, ease off early enough to brake on the upper roofs. Drag, climbing, braking and impacts still cost speed. Chained moves have a 76 m/s safety limit.
 
 These moves also work in the original timed courses. Wings are available in Open World and Night Flight, keeping existing race times comparable. In **Open World**, link different moves within 3.5 seconds to build a **combo** up to **8×**. Fast rooftop landings, vaults and close passes also count. Check the pause menu for your best score.
 
 Chase **44 gold moths** across the nine districts. Get close to catch one for 250 points before the multiplier. They dart away when approached and return 12 seconds after a catch. The HUD shows catches in the current Open World session. The lifetime total, Dew and best combo are saved locally.
 
 ## Controls
+
+### Touch
+
+| Gesture | Action |
+| --- | --- |
+| Left stick | Move or steer. Push to the gold rim to sprint. |
+| Swipe | Aim and look around. You can also drag while holding an action. |
+| Jump | Tap for a short jump or wall kick. Hold for height and keep sprinting to chain jumps. |
+| Swing / Zip | Hold with a gold reticle to attach. Release to coast. Hold Zip through arrival to land. |
+| Climb | Hold while moving into a wall or around an edge. Tap on a wall to grab or detach. |
+| Sling | Hold on a surface to charge a slingshot and release to launch. |
+| Wings / Dive | Tap Wings to arm or fold the glider in Open World. Hold Dive to drop. Release to resume gliding if Wings is lit. |
+| Map / Eye / Pause | Travel in Open World, switch view or open the pause menu for settings, respawn and race options. |
+
+In Night Flight, swipe or steer left and right to fly through the rings. The wings open automatically. Adjust swipe speed under **Settings → Look sensitivity**. Menus and progress work without fullscreen or mouse capture. Progress stays in the browser on that device.
+
+### Desktop
 
 | Input | Action |
 | --- | --- |
@@ -74,13 +95,13 @@ If the browser declines mouse capture, **middle-drag** or use the **arrow keys**
 
 ## Graphics
 
-**Enhanced graphics** is on by default. Press **N** to see sunset turn to moonlight in the glass, on the spider and across the bay. Try the Ferris wheel at Carnival Pier for moving shadows on the boardwalk. Glide down from Zenith Row for a closer look at the lit rooms, balconies, fire escapes and rooftop gardens.
+**Enhanced graphics** starts on for desktop and off for touch devices. You can change it in Settings. Press **N** or turn on **Moonlight** in Settings to see sunset turn to moonlight in the glass, on the spider and across the bay. Try the Ferris wheel at Carnival Pier for moving shadows on the boardwalk. Glide down from Zenith Row for a closer look at the lit rooms, balconies, fire escapes and rooftop gardens.
 
 Switch enhanced graphics off in Settings for a lighter render. This skips the atmospheric and lens passes, HDR sky reflections, moving ride shadows, mirrored water, moving dust and petals, steam, canopy motion, rooftop parallax and puddle reflections. Surface textures, static shadows, the spider's rim light and the distant fog stay visible.
 
 - **Reduce camera tilt** softens rotations and disables speed-based widening, peripheral blur and color separation. Depth-of-field blur appears only behind menus. The reticle and timers stay sharp.
 - Visit **Sunburst Bridge** for light shafts. Run onto the deck and look left over the edge for the reflections. **Lantern Park** has falling petals and wind in the trees. At the start of **Underpass Loop**, step into the puddle beside the centerline to send ripples across it.
-- The scene uses WebGL 2. Devices with floating-point color targets use a higher dynamic range for reflections, glow and highlights. The 3D view is capped at about 2.4 million pixels. If play stays below 49 fps, the game can step down to 85% and 72% of the original render dimensions. It steps back up after sustained play at 58 fps or better. Controls, physics and HUD resolution stay the same.
+- The scene uses WebGL 2. Devices with floating-point color targets use a higher dynamic range for reflections, glow and highlights. The 3D view is capped at about 2.4 million pixels on desktop and 800,000 on touch devices. Phones use smaller shadows and tiled textures. If play stays below 49 fps, the game can step down to 85% and 72% of the original render dimensions. It steps back up after sustained play at 58 fps or better. Controls, physics and HUD resolution stay the same.
 
 ## Exploring the city
 
@@ -210,10 +231,12 @@ npx playwright install chromium --only-shell
 npm run test:browser
 npm run test:night
 npm run test:rides
+npm run test:touch
 ```
 
 For the browser suites, leave `npm run dev` running in another terminal or set `GAME_URL` to the preview URL or absolute file URL of the standalone game. The browser suite uses an isolated profile and writes screenshots to `output/browser/` and `output/flight-qa/`. The night suite completes all nine rescues, tests dives and pull-ups in both views, spends Dew on cosmetics, checks flight failure and recovery, shares an aerial best, verifies unlocks after a reload and checks the synth mix with an offline audio render. The ride suite checks moving anchors, boarding, camera modes, release, jump and reset, with screenshots in `output/ride-qa/`. The `?manual` URL parameter freezes the normal animation clock for scripted input. The tests use `window.advanceTime(ms)` to step the same simulation and `window.render_game_to_text()` to inspect it.
 
+- `touch.js` captures each finger separately and shares actions with desktop input. The touch suite uses Chromium phone emulation and simultaneous touch events. It checks both orientations, controls, glide and dive transfers, perfect release, the climbing trial and graphics changes. Screenshots go to `output/touch/`.
 - `movement.js`, `collision.js` and `web.js` run fixed 120 Hz physics with swept collision volumes, a moving surface frame and unilateral rope tension. The short sweeps use a static spatial index. The camera uses separate clearance sweeps in `camera.js`.
 - `slingshot.js` checks both anchors and keeps the draw on the supporting surface. `combo.js` tracks linked moves and saves the best score. `moths.js` animates the swarm in one instanced draw and checks the spider's swept path for catches.
 - `silk.js` aims the articulated abdomen and tracks the `SilkOrigin` marker on the Blender rig. The visible thread follows that marker during swings and zips. Physics uses the body's collision center so the casting animation adds no input delay or extra force. In first person the line extends through the hidden marker toward the camera.
@@ -242,3 +265,4 @@ The Node suite drives each course in both views and checks ground, wall, roof, c
 - Glass reflects a shared skyline. Window interiors are illustrated. Shallow balconies and fire escapes are decorative so the walls stay clear for climbing. Street traffic fades near the spider. The express trains run across the bay outside web range. The Ferris wheel and coaster at Carnival Pier remain rideable.
 - The city has a fixed boundary. Crossing it or falling out returns you to a safe point. Web lines run straight to their anchors and do not wrap around intervening buildings.
 - Automated browser checks exercised Chromium's fallback controls because the test browser denied native pointer lock. Native captured mouse movement still needs a manual check in a browser that grants it.
+- Phone testing used Chromium emulation. Actual iOS Safari and Android hardware performance, browser gestures and memory limits can vary.

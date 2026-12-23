@@ -17,8 +17,9 @@ import { createContactShadows } from './contactShadows.js'
 import { createLighting } from './lighting.js'
 import { createBreeze } from './breeze.js'
 import { updateSurfaces } from './surfaces.js'
+import { compactCityArt, renderRatio } from './quality.js'
 
-function sunset(scene) {
+function sunset(scene, shadowSize) {
   scene.fog = new T.Fog(0xd79cac, 48, 266)
   const sky = new T.Mesh(
     new T.SphereGeometry(410, 48, 24),
@@ -35,7 +36,7 @@ function sunset(scene) {
   const sun = new T.DirectionalLight(0xffd1a4, 2.5)
   sun.position.copy(keyDirection).multiplyScalar(850)
   sun.castShadow = true
-  sun.shadow.mapSize.set(3072, 3072)
+  sun.shadow.mapSize.set(shadowSize, shadowSize)
   Object.assign(sun.shadow.camera, { left: -595, right: 595, top: 450, bottom: -250, near: 0.1, far: 1490 })
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = 0.08
@@ -80,15 +81,17 @@ function makeGate(color) {
 
 export async function buildStage(canvas) {
   const scene = new T.Scene()
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  const touch = document.documentElement.classList.contains('touch')
+  const renderer = new T.WebGLRenderer({ canvas, antialias: !touch, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
   renderer.shadowMap.type = T.PCFShadowMap
-  const { sky, sun } = sunset(scene)
-  const lighting = createLighting(renderer, sun)
+  const { sky, sun } = sunset(scene, touch ? 2048 : 3072)
+  let lighting
   const skyline = horizon(scene)
   const [world, spider] = await Promise.all([createWorld(scene), createSpider()])
+  if (touch) compactCityArt(scene)
   const night = createNight(scene, sky, sun)
   const drawHoops = createHoops(scene)
   const drawNursery = createNursery(scene)
@@ -143,13 +146,13 @@ export async function buildStage(canvas) {
   let scale = 1
   function resize(camera, resolution = scale) {
     scale = resolution
-    const pixels = innerWidth * innerHeight
-    const maximum = Math.min(window.devicePixelRatio, 1.6, Math.sqrt(2400000 / pixels))
+    const width = canvas.clientWidth || innerWidth
+    const height = canvas.clientHeight || innerHeight
+    if (!width || !height) return
     // Keep the HUD and controls in CSS pixels and leave the simulation clock alone.
-    const ratio = Math.min(maximum, Math.max(maximum * scale, Math.sqrt(700000 / pixels)))
-    renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
-    lighting.resize(canvas.width, canvas.height)
-    camera.aspect = innerWidth / innerHeight
+    const ratio = renderRatio(width, height, window.devicePixelRatio, scale, touch)
+    renderer.setDrawingBufferSize(width, height, ratio)
+    camera.aspect = width / height
     camera.updateProjectionMatrix()
   }
 
@@ -220,9 +223,16 @@ export async function buildStage(canvas) {
     })
     world.update(dt, p.p, effects, renderer.shadowMap.needsUpdate ? null : cam)
     shadows(p, contact, effects, cam)
-    if (effects) lighting.draw(scene, cam, rig.options.reduceTilt ? 0 : rig.widen)
-    else renderer.render(scene, cam)
+    if (effects) {
+      lighting ??= createLighting(renderer, sun, !touch)
+      lighting.resize(canvas.width, canvas.height)
+      lighting.draw(scene, cam, rig.options.reduceTilt ? 0 : rig.widen)
+    } else {
+      // Shrinking releases the GPU attachments when enhanced graphics is disabled.
+      lighting?.resize(1, 1)
+      renderer.render(scene, cam)
+    }
   }
-  const pause = (rig) => lighting.pause(rig.first ? 9 : Math.max(1, rig.distance))
+  const pause = (rig) => lighting?.pause(rig.first ? 9 : Math.max(1, rig.distance))
   return { boxes: world.boxes, map: world.map, moths, tideMoth, draw, resize, pause, setLook, preview }
 }

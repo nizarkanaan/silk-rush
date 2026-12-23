@@ -568,6 +568,14 @@ input[type='checkbox'] {
 #reticle.fired {
   color: #93ffe3;
 }
+#reticle.gather::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: conic-gradient(currentColor var(--catch), transparent 0);
+  mask: radial-gradient(closest-side, transparent 74%, black 78%);
+}
 #reticle.ready {
   color: var(--gold);
   border-color: currentColor;

@@ -217,11 +217,12 @@ function grade() {
   return lut
 }
 
-export function createLighting(renderer, sun) {
+export function createLighting(renderer, sun, multisample = true) {
   const type = renderer.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType
   const gl = renderer.getContext()
   const format = type === T.HalfFloatType ? gl.RGBA16F : gl.RGBA8
-  const samples = gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES)?.length ? 2 : 0
+  const samples =
+    multisample && gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES)?.length ? 2 : 0
   const base = new T.WebGLRenderTarget(1, 1, { type, samples, depthTexture: new T.DepthTexture(1, 1) })
   const air = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
   const ping = new T.WebGLRenderTarget(1, 1, { type, depthBuffer: false })

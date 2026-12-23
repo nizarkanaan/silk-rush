@@ -73,8 +73,9 @@ test('a dive folds the wings and the flare trades altitude for forward momentum'
   assert.ok(p.p.y < bottom && p.p.y > bottom - 4 && p.v.y > -3)
   assert.ok(p.pace > 28 && p.pace < 35)
   step(p, 90, { ...glide, dive: true })
+  const diveSpeed = p.v.length()
   step(p, 30)
-  assert.ok(p.pace <= 42.01 && p.pace > 40)
+  assert.ok(p.pace <= diveSpeed && p.pace > diveSpeed * 0.9)
   const pace = p.pace
   step(p, 1, idle)
   assert.ok(!p.gliding && p.pace > pace - 0.1)

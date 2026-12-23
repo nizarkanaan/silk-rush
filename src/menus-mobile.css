@@ -1,0 +1,447 @@
+/* Menus use their own scrolling regions so a rotated phone still has a way back. */
+html.touch {
+  --menu: min(82vw, 360px);
+  --menu-top: max(8px, env(safe-area-inset-top));
+  --menu-bottom: max(10px, env(safe-area-inset-bottom));
+  --menu-side: max(5vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  -webkit-text-size-adjust: 100%;
+}
+.touch #screen {
+  justify-content: center;
+  padding: calc(var(--menu-top) + 49px) var(--menu-side) var(--menu-bottom);
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch #screen.shade,
+.touch #screen.overlay {
+  background: linear-gradient(150deg, #0a0923c4, #0b0a21f7 80%);
+}
+.touch #screen > .link,
+.touch #tools {
+  position: fixed;
+  top: var(--menu-top);
+  z-index: 1;
+}
+.touch #tools {
+  right: max(14px, env(safe-area-inset-right));
+  gap: 8px;
+}
+.touch #tools button {
+  width: 44px;
+}
+.touch #screen > .link {
+  left: var(--menu-side);
+  padding-right: 16px;
+}
+.touch .link,
+.touch .collection nav button {
+  min-height: 44px;
+}
+.touch .link {
+  gap: 0.4em;
+  font-size: 16px;
+}
+.touch .links,
+.touch .eventLinks,
+.touch .maplinks {
+  margin: 0;
+  justify-content: space-between;
+  gap: 0.3em;
+}
+.touch .mainMenu,
+.touch .stack {
+  gap: clamp(9px, 1.7dvh, 14px);
+}
+.touch .modeBtn {
+  min-height: clamp(48px, 7.4dvh, 68px);
+  font-size: calc(var(--menu) * 0.075);
+}
+.touch .featured .modeBtn {
+  min-height: clamp(44px, 6.5dvh, 56px);
+  font-size: calc(var(--menu) * 0.058);
+}
+.touch .today {
+  margin: 0;
+  min-height: 48px;
+  padding: 0.57em 0.9em;
+}
+.touch #screen[data-page='home'] {
+  padding-top: var(--menu-top);
+  align-items: flex-start;
+  background: none;
+}
+.touch .mainMenu {
+  min-height: 100%;
+  align-self: stretch;
+}
+.touch .mainMenu .logo {
+  margin: 0 0 auto -5%;
+  width: min(64%, 230px);
+}
+.touch .mainMenu .links {
+  background: #0b0b2099;
+  border-radius: 6px;
+  padding-inline: 0.6em;
+}
+.touch body:has(#screen[data-page='home']) #game {
+  visibility: hidden;
+}
+.touch .panel {
+  margin: auto;
+  max-height: 100%;
+  width: min(100%, 540px);
+  padding: 8px 6px;
+  font-size: 15px;
+}
+.touch #screen > .panel {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.touch h1 {
+  font-size: clamp(29px, 8vw, 42px);
+  margin-bottom: 0.45em;
+}
+.touch .prefs,
+.touch .stack,
+.touch .panel p {
+  margin-inline: auto;
+}
+.touch .prefs,
+.touch .courses,
+.touch .controls {
+  margin-bottom: 6px;
+}
+.touch .prefs label {
+  min-height: 46px;
+}
+.touch .prefs input[type='range'] {
+  height: 40px;
+  margin: 0;
+}
+.touch .prefs input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+}
+.touch .controls div {
+  display: grid;
+  grid-template-columns: 5em 1fr;
+  padding: 0.6em 0;
+}
+.touch .course {
+  padding: 0.72em 2.4em 0.72em 0.78em;
+}
+.touch .course strong {
+  font-size: 1.3em;
+}
+.touch .panel > .eventLinks .link,
+.touch .maplinks .link {
+  font-size: clamp(13px, 3.5vw, 16px);
+}
+.touch #screen:is([data-page='pause'], [data-page='invite'], [data-page='result']) {
+  text-align: center;
+}
+.touch .result {
+  font-size: clamp(40px, 9dvh, 72px);
+}
+
+.touch .atlas {
+  height: 100%;
+  max-height: 100%;
+  width: 100%;
+  gap: 16px;
+  flex-direction: column-reverse;
+}
+.touch .atlas .panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+.touch .atlas h1 {
+  margin: 0;
+  font-size: 1.8em;
+}
+.touch .atlas .panel p {
+  margin: 0.3em 0 0.7em;
+}
+.touch .atlas .courses,
+.touch .looks {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.touch .atlas .course {
+  min-height: 52px;
+  padding: 0.38em 0.75em;
+}
+.touch .chart {
+  flex: none;
+  width: min(85vw, 37dvh, 450px);
+  margin-bottom: 15px;
+  font-size: 15px;
+}
+.touch .chart button {
+  width: 2em;
+  height: 2em;
+}
+.touch .maplinks .link {
+  padding-inline: 0.48em;
+  background: #2b2a46;
+  border-radius: 0.4em;
+}
+
+/* Keep the turntable in view while browsing a long collection. */
+.touch #screen.studio {
+  padding-inline: var(--menu-side);
+  align-items: flex-end;
+  overflow: hidden;
+}
+.touch #screen.studio .collection {
+  margin: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  padding: 0;
+  animation: none;
+  font-size: 14px;
+}
+.touch .collection h1 {
+  display: none;
+}
+.touch .collection header b {
+  position: fixed;
+  left: 48%;
+  top: var(--menu-top);
+  transform: translateX(-50%);
+  height: 44px;
+  font-size: 1.25em;
+}
+.touch .collection nav {
+  margin: 0 0 0.6em;
+}
+.touch .looks {
+  flex: 1;
+  min-height: 0;
+  gap: 6px;
+  grid-auto-rows: minmax(max-content, 1fr);
+}
+.touch .lookGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.touch .lookBadge {
+  height: clamp(48px, 10dvh, 100px);
+}
+.touch .lookGrid .lookBadge {
+  height: 38px;
+}
+.touch .lookGrid .look strong {
+  font-size: 1.13em;
+}
+.touch .look {
+  gap: 0.22em;
+  padding: 0.38em 0.25em;
+  overflow-wrap: anywhere;
+}
+.touch .collection footer {
+  margin-top: 0.55em;
+  justify-content: center;
+  text-align: center;
+}
+.touch #inspect {
+  text-align: center;
+  gap: 0.25em;
+  font-size: 14px;
+}
+.touch #inspect h2 {
+  font-size: 1.8em;
+}
+.touch #inspect small {
+  font-size: 0.76em;
+  color: #ccc7e5;
+}
+.touch #inspect button {
+  min-height: 44px;
+  padding-block: 0.35em;
+}
+
+@media (orientation: portrait) {
+  .touch body:has(#screen[data-page='home']) #art {
+    height: max(61%, calc(100% - 290px));
+    background-position: 83% center;
+    mask-image: linear-gradient(#000 74%, transparent);
+    transform: none;
+  }
+  .touch body:has(#screen.studio) #game {
+    /* The studio camera centers the model at 72%, 40% on a wide display. */
+    transform-origin: 72% 40%;
+    transform: translate(-22%, -21%) scale(1.45);
+    mask-image: radial-gradient(ellipse 29% 24% at 72% 40%, #000 68%, transparent);
+  }
+  .touch #screen.studio {
+    padding-top: calc(30dvh + 99px);
+  }
+  .touch #turntable {
+    inset: var(--menu-top) 0 auto;
+    width: 100%;
+    height: 29dvh;
+  }
+  .touch #inspect {
+    width: 100%;
+    top: 31dvh;
+    left: 0;
+  }
+  .touch #inspect small {
+    display: none;
+  }
+}
+@media (orientation: landscape) {
+  html.touch {
+    --menu: clamp(246px, 38vw, 410px);
+  }
+  .touch #screen[data-page='home'] {
+    justify-content: flex-start;
+  }
+  .touch .mainMenu {
+    align-self: center;
+    min-height: 0;
+    margin-block: auto;
+  }
+  .touch .mainMenu .logo {
+    width: 100%;
+    height: min(20dvh, 190px);
+    margin: 0;
+    object-fit: contain;
+  }
+  .touch .atlas {
+    flex-direction: row;
+  }
+  .touch .atlas .panel {
+    max-width: 57%;
+  }
+  .touch .maplinks .link {
+    font-size: clamp(12px, 2vw, 16px);
+  }
+  .touch .chart {
+    width: min(35vw, 100dvh - 124px, 510px);
+  }
+  .touch #screen.studio {
+    justify-content: flex-start;
+    align-items: center;
+    padding-left: max(3vw, env(safe-area-inset-left));
+  }
+  .touch #screen.studio .collection {
+    width: 48%;
+  }
+  .touch #inspect {
+    top: auto;
+    bottom: var(--menu-bottom);
+    width: 44%;
+    left: 51%;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .touch .stack,
+  .touch .mainMenu {
+    gap: 7px;
+  }
+  .touch .modeBtn,
+  .touch .today {
+    min-height: 44px;
+  }
+  .touch .modeBtn {
+    font-size: 20px;
+  }
+  .touch .featured .modeBtn,
+  .touch .today {
+    font-size: 16px;
+  }
+  .touch .today {
+    padding-block: 0.25em;
+  }
+  .touch .mainMenu .logo {
+    height: clamp(52px, 100dvh - 293px, 116px);
+  }
+  .touch .collection footer {
+    display: none;
+  }
+  .touch #inspect small {
+    display: none;
+  }
+  .touch .panel {
+    padding-block: 0;
+  }
+  .touch #screen[data-page='pause'] .stack {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 14px;
+    width: 96%;
+  }
+  .touch .stack:has([data-action='retry']):has([data-action='reset']) .primary,
+  .touch .stack .links {
+    grid-column: 1 / -1;
+  }
+  .touch .stack .links {
+    width: min(320px, 100%);
+    margin-inline: auto;
+  }
+  .touch #screen[data-page='pause'] .modeBtn {
+    padding: 0 0.75em;
+    font-size: min(3vw, 20px);
+  }
+  .touch #screen:is([data-page='result'], [data-page='invite']) .panel {
+    width: min(100%, 800px);
+    display: grid;
+    grid-template-columns: 1fr 52%;
+    column-gap: 10px;
+    align-items: center;
+  }
+  .touch #screen:is([data-page='result'], [data-page='invite']) .stack {
+    grid-area: 1 / 2 / span 5;
+    max-width: 95%;
+  }
+  .touch #screen:is([data-page='result'], [data-page='invite']) h1 {
+    font-size: 32px;
+    margin-bottom: 0.22em;
+  }
+  .touch #screen[data-page='invite'] h2 {
+    margin-bottom: 0;
+  }
+  .touch #screen:is([data-page='result'], [data-page='invite']) p {
+    margin-block: 0.35em;
+  }
+  .touch .stack .modeBtn[data-action='share'] {
+    font-size: min(2.9vw, 19px);
+  }
+}
+@media (max-height: 310px) and (orientation: landscape) {
+  .touch .mainMenu {
+    gap: 4px;
+  }
+  .touch .mainMenu .logo {
+    height: 43px;
+  }
+  .touch .mainMenu .modeBtn,
+  .touch .mainMenu .today {
+    min-height: 42px;
+  }
+}
+@media (max-width: 370px), (max-width: 730px) and (orientation: landscape) {
+  .touch .links .link,
+  .touch .stack .eventLinks .link {
+    font-size: 14px;
+  }
+  .touch .links i,
+  .touch .panel > .eventLinks svg {
+    display: none;
+  }
+  .touch .atlas .panel {
+    font-size: 13px;
+  }
+  .touch .lookGrid .look strong {
+    font-size: 1em;
+  }
+  .touch .lookGrid .look small {
+    gap: 0.15em;
+  }
+}

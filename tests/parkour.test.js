@@ -26,18 +26,33 @@ function arc(district = 0, dx = 0, dy = 0) {
 test('only a timed release gets lift and speed on the opening swing', () => {
   for (const [ticks, timed, bonus] of [
     [45, true, 0],
-    [164, false, 0],
-    [164, true, 4.5],
+    [164, true, 0],
+    [184, false, 0],
+    [184, true, 4.5],
   ]) {
     const p = arc()
     for (let i = 0; i < ticks; i++) p.step(STEP, idle)
-    assert.equal(p.web.perfect, ticks === 164)
+    assert.equal(p.web.perfect, ticks === 184)
     const before = p.v.clone()
     assert.ok(p.release('swing', timed))
     assert.ok(Math.abs(p.v.length() - before.length() - bonus) < 0.001)
     if (bonus) assert.ok(p.v.y > before.y)
     else assert.deepEqual(p.v, before)
     assert.equal(p.release('swing', timed), false)
+  }
+})
+
+test('the cue waits for the actual low point on straight and banked swings', () => {
+  for (const bank of [false, true]) {
+    const p = bank ? arc(3, 85, -72) : arc()
+    let preview = false
+    for (let i = 0; i < 200 && !p.web.perfect; i++) {
+      const fall = p.v.y
+      p.step(STEP, bank ? { x: -1, y: 0 } : idle)
+      if (p.web.approach > 0) preview = true
+      if (p.web.perfect) assert.ok(fall <= 0 && p.v.y >= 0)
+    }
+    assert.ok(preview && p.web.perfect)
   }
 })
 

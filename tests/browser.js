@@ -6,7 +6,11 @@ const url = process.env.GAME_URL || 'http://localhost:5173/'
 const out = 'output/browser'
 await mkdir(out, { recursive: true })
 const browser = await chromium.launch({
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  args: [
+    '--use-gl=angle',
+    process.platform === 'darwin' ? '--use-angle=metal' : '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+  ],
 })
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 const errors = []
@@ -78,8 +82,11 @@ async function explore() {
     if (first) await shot('swing-first')
   }
   await wait(530)
+  const descent = await state()
+  assert.ok(!descent.player.perfect && descent.player.velocity[1] < 0)
+  await wait(175)
   const bottom = await state()
-  assert.ok(bottom.player.perfect && bottom.combo.moths >= 1)
+  assert.ok(bottom.player.perfect && bottom.player.velocity[1] >= 0 && bottom.combo.moths >= 1)
   await shot('perfect')
   await page.mouse.up()
   const boost = await state()
@@ -171,7 +178,7 @@ async function explore() {
   await wait(590)
   const leap = (await state()).player
   assert.ok(!leap.grounded && leap.pace > 16)
-  assert.equal(Number(await page.locator('#pace').textContent()), Math.round(leap.pace))
+  assert.equal(Number(await page.locator('#pace').textContent()), Math.round(leap.speed))
   await shot('parkour')
   const aimBefore = (await state()).camera.look
   await page.keyboard.up('Space')
@@ -317,23 +324,24 @@ async function events() {
   await page.keyboard.up('w')
   await look(-Math.PI / (2 * 0.00245), -220)
   await shot('crossing')
-  const cross = async (ms, n) => {
+  const cross = async (ms, n, coast = 0) => {
     await page.keyboard.down('w')
     await zip(ms)
     await page.keyboard.up('w')
+    if (coast) await wait(coast)
     assert.equal((await state()).challenge.cleared, n)
   }
-  await cross(2300, 6)
+  await cross(1210, 6)
   await look(0, -78)
   await shot('crown')
-  await cross(1830, 8)
+  await cross(960, 8)
   await shot('high-bridge')
   await page.keyboard.down('w')
-  await wait(920)
+  await wait(515)
   await page.keyboard.up('w')
   await look(-641, 0)
   await shot('high-turn')
-  await cross(1290, 11)
+  await cross(765, 11, 350)
   await look(641, 185)
   await shot('beacon-gap')
   await page.keyboard.down('w')

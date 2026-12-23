@@ -1,4 +1,7 @@
 import './style.css'
+import './menus-mobile.css'
+import './touch.css'
+import { createTouch } from './touch.js'
 import { buildStage } from './stage.js'
 import { Crawler, HOME, STEP, UP } from './movement.js'
 import { Orbit } from './camera.js'
@@ -20,6 +23,11 @@ import { Rescue } from './rescue.js'
 import { summit, destinations, outerDistricts, rides } from './map.js'
 import { resolutionBudget } from './quality.js'
 
+const mobile =
+  matchMedia('(pointer: coarse)').matches ||
+  (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|Macintosh/.test(navigator.userAgent))
+document.documentElement.classList.toggle('touch', mobile)
+if (mobile && !document.fullscreenEnabled) $('[data-action=full]').hidden = true
 const options = {
   sensitivity: 1,
   sound: true,
@@ -28,7 +36,7 @@ const options = {
   track: true,
   reduceTilt: false,
   tips: true,
-  effects: true,
+  effects: !mobile,
   ghost: true,
   look: 'gold',
 }
@@ -76,6 +84,15 @@ const active = () => page === 'countdown' || page === 'playing'
 const precision = () => run?.course.type === 'Precision'
 const survival = () => run?.course.type === 'Survival'
 const flight = () => run?.course === flightCourse
+const touch = mobile
+  ? createTouch({
+      down: (key) => press(key),
+      up: releaseKey,
+      look: (x, y) => rig.turn(x, y),
+      shoot: fireWeb,
+      release: releaseWeb,
+    })
+  : null
 let district = destinations[0]
 function menu() {
   show(page, run, options, back, {
@@ -94,6 +111,7 @@ function change(name) {
   if (name === 'looks') selectTab()
   const leaveStudio = page === 'looks'
   page = name
+  touch?.show(active(), run?.course.type)
   if (!active()) {
     if (p?.web) p.release(p.web.kind)
     if (['pause', 'map', 'result'].includes(name) && options.effects) stage?.pause(rig)
@@ -108,7 +126,7 @@ function change(name) {
 change(invite ? 'invite' : 'home')
 
 function capture() {
-  if (document.pointerLockElement) return
+  if (mobile || document.pointerLockElement) return
   fallback = !canvas.requestPointerLock
   if (fallback) return
   try {
@@ -132,6 +150,9 @@ document.addEventListener('pointerlockerror', () => {
 window.addEventListener('blur', () => {
   if (active()) pause()
 })
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && active()) pause()
+})
 function pause() {
   change('pause')
 }
@@ -146,6 +167,7 @@ function resume(needCapture = true) {
 }
 
 function reset() {
+  touch?.fold()
   p.reset(run?.spawn ?? district.pose)
   combo.reset()
   rescue.reset(p.p)
@@ -209,7 +231,8 @@ function redrawMenu() {
 window.addEventListener('resize', () => {
   if (!rig) return
   stage.resize(rig.camera)
-  redrawMenu()
+  if (active()) draw(0)
+  else redrawMenu()
 })
 function full() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
@@ -217,7 +240,7 @@ function full() {
 }
 document.addEventListener('fullscreenchange', () => tools(options))
 document.addEventListener('click', async (e) => {
-  const button = e.target.closest('button')
+  const button = e.target.closest('button[data-action]')
   if (!button) return
   unlock()
   const id = button.dataset.action
@@ -299,9 +322,13 @@ document.addEventListener('click', async (e) => {
     resume()
     notify(
       ride
-        ? ride.description
+        ? mobile
+          ? ride.description.replace('right mouse', 'Zip')
+          : ride.description
         : district === summit || district === outerDistricts[0]
-          ? 'Run off the edge · Hold V to glide'
+          ? mobile
+            ? 'Tap Wings and sprint off the edge'
+            : 'Run off the edge · Hold V to glide'
           : district.name,
     )
     draw(1 / 60)
@@ -350,14 +377,16 @@ document.addEventListener('mousemove', (e) => {
   }
 })
 canvas.addEventListener('mousedown', (e) => {
-  if (!active()) return
+  if (mobile || !active()) return
   e.preventDefault()
   if (!locked && !fallback) {
     capture()
     return
   }
-  if (page !== 'playing' || flight() || (e.button !== 0 && e.button !== 2)) return
-  const kind = e.button === 0 ? 'swing' : 'zip'
+  if (e.button === 0 || e.button === 2) fireWeb(e.button === 0 ? 'swing' : 'zip')
+})
+function fireWeb(kind) {
+  if (page !== 'playing' || flight()) return false
   const error = p.fire(kind, aim)
   if (error) {
     playSound('error')
@@ -366,30 +395,38 @@ canvas.addEventListener('mousedown', (e) => {
   }
   playSound(kind)
   coach(kind === 'swing' ? 3 : 4)
-})
-window.addEventListener('mouseup', (e) => {
-  if (e.button === 0) {
+  return true
+}
+function releaseWeb(kind, timed = true) {
+  if (kind === 'swing') {
     const perfect = p?.web?.perfect
-    if (p?.release('swing', true) && perfect) {
+    if (p?.release('swing', timed) && timed && perfect) {
       if (!run) combo.add('Perfect release')
       notify('Perfect release!', 0.7)
       playSound('perfect')
     }
   }
-  if (e.button === 2) p?.release('zip')
+  if (kind === 'zip') p?.release('zip')
+}
+window.addEventListener('mouseup', (e) => {
+  if (!mobile && (e.button === 0 || e.button === 2)) releaseWeb(e.button === 0 ? 'swing' : 'zip')
 })
-document.addEventListener('keyup', (e) => {
-  keys.delete(e.code)
-  if (e.code === 'KeyQ' && page === 'playing' && p.web?.kind === 'sling') {
+function releaseKey(key, cancelled = false) {
+  keys.delete(key)
+  if (key === 'KeyQ' && page === 'playing' && p.web?.kind === 'sling') {
+    if (cancelled) return p.release('sling')
     const charged = p.web.charge > 0.3
     launchSling(p)
     if (!run && charged) combo.add('Slingshot')
     playSound('launch')
   }
-})
+}
+document.addEventListener('keyup', (e) => releaseKey(e.code))
 document.addEventListener('keydown', (e) => {
-  const key = e.code
   if (e.repeat) return
+  press(e.code, e)
+})
+function press(key, e = {}) {
   if (
     key === 'KeyT' &&
     !e.metaKey &&
@@ -429,13 +466,19 @@ document.addEventListener('keydown', (e) => {
   }
   if (key === 'KeyR') {
     if (survival() && run.spawn.position.y <= run.water)
-      return notify('Checkpoint flooded · T to restart', 1, true)
+      return notify(
+        mobile ? 'Checkpoint flooded · Pause to restart' : 'Checkpoint flooded · T to restart',
+        1,
+        true,
+      )
     reset()
     notify(run ? 'Checkpoint reset' : district.name, 0.75)
   }
   if (flight()) return
   if (key === 'KeyE') {
-    const approaching = ['KeyW', 'KeyS', 'KeyA', 'KeyD'].some((k) => keys.has(k))
+    const approaching = touch?.x || touch?.y || ['KeyW', 'KeyS', 'KeyA', 'KeyD'].some((k) => keys.has(k))
+    // Climb and the stick can land in either order on the same frame.
+    if (mobile && p.grounded && !p.wall && !p.web && (approaching || p.n.y === 1)) return
     if (p.wall || p.web || !approaching || p.n.y !== 1) notify(p.toggle())
   }
   const kicking = !!p.wall
@@ -444,7 +487,7 @@ document.addEventListener('keydown', (e) => {
     playSound('jump')
     coach(1)
   }
-})
+}
 
 function step() {
   if (page === 'countdown') {
@@ -459,18 +502,19 @@ function step() {
     return
   }
   const down = (code) => Number(keys.has(code))
-  const x = down('KeyD') - down('KeyA')
+  const x = touch?.x || down('KeyD') - down('KeyA')
   if (keys.size) {
     const turn = 8 / options.sensitivity
     rig.turn(turn * (down('ArrowRight') - down('ArrowLeft')), turn * (down('ArrowDown') - down('ArrowUp')))
   }
-  const y = down('KeyW') - down('KeyS')
-  const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight')
+  const y = touch?.y || down('KeyW') - down('KeyS')
+  const sprint = touch?.sprint || keys.has('ShiftLeft') || keys.has('ShiftRight')
   if (sprint && (x || y)) coach(0)
   if (sprint && keys.has('Space') && (x || y)) coach(2)
   const dive = keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('KeyX')
   const ready = p.web?.perfect
   const soaring = p.gliding
+  const airborne = !p.grounded
   if (flight() && x) rig.turn((x * 5.4) / options.sensitivity, 0)
   const action = p.step(
     STEP,
@@ -483,16 +527,17 @@ function step() {
           dive,
           jump: keys.has('Space'),
           attach: keys.has('KeyE'),
-          glide: !run && keys.has('KeyV'),
+          glide: !run && (keys.has('KeyV') || !!touch?.wings),
           pitch: rig.pitch,
         },
   )
+  if (airborne && p.grounded && touch?.wings) touch.fold()
   if (p.gliding && !soaring) playSound('wings')
   if (p.web?.perfect && !ready) playSound('ready')
   if (action === 'kick') playSound('jump')
   if (action === 'board') {
     rig.settlePitch = -0.08
-    notify('On board · Space to jump off', 1.6)
+    notify(mobile ? 'On board · Tap Jump to get off' : 'On board · Space to jump off', 1.6)
     playSound('gate')
   }
   if (action === 'jump' || action === 'vault') playSound('bound')
@@ -575,7 +620,8 @@ function step() {
         : 'Ring ' + run.index
       : 'Gate ' + run.index
     notify(label + detail, 0.8)
-  } else if (precision() && p.arrived) notify('Missed target · R to retry', 1, true)
+  } else if (precision() && p.arrived)
+    notify(mobile ? 'Missed target · Pause to reset' : 'Missed target · R to retry', 1, true)
 }
 
 function refreshAim() {
@@ -585,7 +631,7 @@ function draw(dt) {
   refreshAim()
   const target = Number(flight() || options.night)
   rig.night += Math.sign(target - rig.night) * Math.min(Math.abs(target - rig.night), dt / 1.8)
-  const speed = page === 'countdown' ? 0 : p.diving ? p.v.length() : p.travelSpeed
+  const speed = page === 'countdown' ? 0 : !p.grounded && !flight() ? p.v.length() : p.travelSpeed
   wind(options.sound ? speed : 0)
   music({
     active: true,
@@ -595,7 +641,7 @@ function draw(dt) {
     combo: run ? 0 : combo.multiplier,
     night: rig.night,
   })
-  hud(dt, rig, aim, run, remaining, locked, fallback, combo)
+  hud(dt, rig, aim, run, remaining, locked, fallback, combo, touch, speed)
   stage.draw(p, rig, run, dt)
 }
 function advance(seconds) {
@@ -644,6 +690,7 @@ window.render_game_to_text = () =>
     },
     unlocked: availableLooks().map((l) => l.id),
     locked,
+    touch: touch ? { x: touch.x, y: touch.y, sprint: touch.sprint, wings: touch.wings } : null,
     fullscreen: !!document.fullscreenElement,
     night: rig?.night,
     fallback,

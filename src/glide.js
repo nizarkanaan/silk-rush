@@ -9,9 +9,11 @@ export function steerWings(velocity, heading, dt, pitch = 0) {
   const pace = Math.hypot(velocity.x, velocity.z)
   if (!up && !down && vy <= 0 && pace >= 18 - 1e-6) {
     const sink = M.damp(vy, -2.8, 15, dt)
-    const saved = Math.max(0, vy * vy - sink * sink) * 0.55
+    // Flaring sends most of the lost vertical kinetic energy into forward
+    // motion. A high-speed wing opening should not reset to cruise speed.
+    const saved = Math.max(0, vy * vy - sink * sink) * 0.86
     const air = Math.max(18, pace - 1.1 * dt)
-    const speed = Math.min(Math.max(42, air), Math.sqrt(air * air + saved))
+    const speed = Math.sqrt(air * air + saved)
     velocity.copy(heading.setLength(speed)).setY(sink)
     return
   }
@@ -25,7 +27,9 @@ export function steerWings(velocity, heading, dt, pitch = 0) {
   const target = M.lerp(goal, speed * 0.59, up * lift)
   const rise = M.damp(vy, target, vy < -18 && !down ? 13 : 6.5, dt)
   const drag = 2.8 * (speed / 18.2) ** 2
-  const energy = M.clamp(speed * speed - 2 * 22 * (rise + drag) * dt, 0, 52 ** 2)
+  // Wings alone top out at 52. Faster web exits keep their airspeed and
+  // gradually settle as lift and drag spend the extra energy.
+  const energy = M.clamp(speed * speed - 2 * 22 * (rise + drag) * dt, 0, Math.max(speed, 52) ** 2)
   const vertical = M.clamp(rise, -Math.sqrt(energy) * 0.9, Math.sqrt(energy) * 0.75)
   velocity.copy(heading.setLength(Math.sqrt(energy - vertical * vertical))).setY(vertical)
 }

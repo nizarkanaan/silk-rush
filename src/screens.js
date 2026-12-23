@@ -27,6 +27,28 @@ function dailyButton() {
 const back = small('back', 'back', 'Back')
 const home = button('home', 'home', 'Main menu')
 const restart = button('retry', 'reset', 'Restart')
+const touchControls = [
+  ['Left stick', 'Move or steer. Push to the edge to sprint.'],
+  ['Swipe', 'Look around and aim. Gold means a web can attach.'],
+  ['Jump', 'Tap to leap or kick off a wall. Hold for height.'],
+  ['Swing', 'Hold to swing. Release on the gold flash for a boost.'],
+  ['Zip', 'Hold to pull in. Let go early to coast.'],
+  ['Climb', 'Hold while moving to grip a wall or round an edge.'],
+  ['Sling', 'Hold on a roof to draw two webs. Release to launch.'],
+  ['Wings', 'Tap to glide in Open World. Look down to gain speed or up to climb. Tap again to fold.'],
+  ['Dive', 'Hold in midair for a steep drop.'],
+  ['Top bar', 'Tap the eye to switch views or the map to travel in Open World.'],
+  ['Pause', 'Respawn, restart a race or turn on Moonlight in Settings.'],
+]
+export function courseDescription(course) {
+  if (!document.documentElement.classList.contains('touch')) return course.description
+  if (course.type === 'Flight')
+    return 'Swipe or steer through the rings. Aim for the center to speed up. Three misses end the run.'
+  if (course.type === 'Survival') return 'Push forward and hold Climb. At gate 4, jump or zip left.'
+  if (course.id === 'spire') return 'Push the stick all the way up and hold Climb to reach the roof.'
+  if (course.id === 'skyline') return 'Jump between rooftops. Hold Climb to catch an edge or Zip to pull up.'
+  return course.description.replace('right mouse', 'Zip').replace(/([Hh]old) E\b/, '$1 Climb')
+}
 const controls = [
   ['W A S D', 'Crawl or steer in air'],
   ['Mouse or arrows', 'Look around'],
@@ -71,6 +93,9 @@ export function show(
   { map, position, combo, rescue, available, invite, view },
 ) {
   const screen = $('#screen')
+  const touch = document.documentElement.classList.contains('touch')
+  if (screen.dataset.page !== page) screen.scrollTop = 0
+  screen.dataset.page = page
   const game = ['playing', 'countdown'].includes(page)
   const backdrop =
     ['pause', 'result', 'map'].includes(page) ||
@@ -85,7 +110,10 @@ export function show(
     screen.innerHTML = ''
     $('#mode').innerHTML = run
       ? `${icon('flag')}<span>${run.course.day ? 'Daily · ' : ''}${run.course.name}</span><b id="progress"></b>`
-      : icon('globe') + 'Open World <b>M · Map</b><b id="caught" hidden></b><b id="wallet"></b>'
+      : icon('globe') +
+        'Open World' +
+        (touch ? '' : ' <b>M · Map</b>') +
+        '<b id="caught" hidden></b><b id="wallet"></b>'
     $('#clock').hidden = !run
     $('#marker').hidden = !run
     return
@@ -106,7 +134,7 @@ export function show(
       course.name,
       `<h2>${dayLabel(course)}</h2>
       ${beat ? '<p class="target">Time to beat</p><div class="result">' + clock(beat / 100) + '</div>' : height ? '<h2>Can you climb past ' + height + ' m?</h2>' : ''}
-      <p>${course.description}</p>
+      <p>${courseDescription(course)}</p>
       <div class="stack">${button('accept', 'play', 'Take challenge', true)}${home}</div>`,
     )
   }
@@ -123,7 +151,7 @@ export function show(
           const best = readBest(c)
           return `<button class="course" data-action="race-${i}">
       <strong>${c.name}</strong><b>${best ? icon('check') + clock(best) : c.type}</b>
-      <span>${c.description}</span>
+      <span>${courseDescription(c)}</span>
       <small>${c.gates.length} gates &nbsp; / &nbsp; Gold ${clock(c.gold)}</small>${icon('arrow')}</button>`
         })
         .join(
@@ -158,10 +186,10 @@ export function show(
   if (page === 'controls')
     screen.innerHTML = panel(
       'Controls',
-      `<div class="controls">${controls
+      `<div class="controls">${(touch ? touchControls : controls)
         .map(([key, label]) => `<div><kbd>${key}</kbd>${label}</div>`)
         .join('')}</div>
-    <p>Aim at a gold reticle to fire. Release a swing on the gold flash for extra speed. E cancels a web. Open World · Rescue five spiderlings to unlock Frost. Use M to launch from Zenith Row. Middle-drag also turns the camera.</p>` +
+    <p>${touch ? 'Drag your thumb while holding Swing or Zip to turn the camera. For a first glide, open the map and launch from Zenith Row.' : 'Aim at a gold reticle to fire. Release a swing on the gold flash for extra speed. E cancels a web. Open World · Rescue five spiderlings to unlock Frost. Use M to launch from Zenith Row. Middle-drag also turns the camera.'}</p>` +
         back,
     )
   if (page === 'pause')
@@ -170,6 +198,7 @@ export function show(
       `${!run && combo.best ? `<h2>Best combo · ${combo.best.toLocaleString()} pts</h2>` : ''}
       <div class="stack">
     ${button('resume', 'play', 'Resume', true)}
+    ${touch && run && (run.water === null || run.spawn.position.y > run.water) ? button('reset', 'flag', 'Last checkpoint') : ''}
     ${run ? restart + button('races', 'flag', 'Change course') : button('map', 'globe', 'City map') + button('reset', 'reset', 'Respawn')}
     ${home}${links}</div>`,
     )
@@ -203,10 +232,15 @@ export function show(
       ${run.reward ? '<br><strong class="unlock">+' + run.reward + ' Dew · ' + options.dew + ' saved</strong>' : ''}
       ${run.unlocked?.length ? '<br><strong class="unlock">Unlocked · ' + run.unlocked.join(' + ') + '</strong>' : ''}
     </p>
-    <div class="stack">${button('retry', 'reset', 'Retry · T', true)}${button('share', 'share', 'Copy challenge link')}
+    <div class="stack">${button('retry', 'reset', touch ? 'Retry' : 'Retry · T', true)}${button('share', 'share', 'Copy challenge link')}
       <input id="shareLink" aria-label="Copy this challenge link" hidden readonly>
       <div class="eventLinks">${small('races', 'flag', 'Change course')}${small('home', 'home', 'Main menu')}</div></div>`,
     )
+  }
+  if (touch) {
+    // Keep Back within thumb reach while a long list scrolls independently.
+    const nav = screen.querySelector('[data-action=back], [data-action=close-map]')
+    if (nav) screen.prepend(nav)
   }
   tools(options)
 }

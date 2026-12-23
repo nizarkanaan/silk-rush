@@ -2,6 +2,9 @@ import { Vector3 as V } from 'three'
 import { cast, RADIUS, contains } from './collision.js'
 
 export const RANGE = 56
+// Safety ceiling for chaining powered moves. A full dive already reaches
+// 56 m/s vertically before counting horizontal speed carried from a launch.
+export const MAX_CARRY = 76
 
 export function aimWeb(boxes, eye, dir, p) {
   const hit = cast(boxes, eye, dir, RANGE + 8)
@@ -27,6 +30,7 @@ export function beginWeb(player, kind, hit) {
   if (!hit || hit.error) return hit?.error ?? 'Aim at a surface'
   const { v, n, p } = player
   if (kind === 'swing') {
+    const incoming = v.length()
     if (player.grounded) {
       v.addScaledVector(n, 8.5)
       v.addScaledVector(player.forward, 7)
@@ -37,7 +41,9 @@ export function beginWeb(player, kind, hit) {
       const speed = v.length()
       v.addScaledVector(player.facing, Math.min(11, -v.y * 0.55)).setLength(speed)
     }
-    v.addScaledVector(hit.point.clone().sub(p).normalize(), 4)
+    // The cast gives a little pull, but aiming back against a dive must
+    // not brake it before the web even takes tension.
+    v.addScaledVector(hit.point.clone().sub(p).normalize(), 4).clampLength(incoming, MAX_CARRY)
   }
   player.detach()
   player.web = { kind, ...hit, entrySpeed: v.length(), travel: 0, elapsed: 0 }
@@ -48,7 +54,7 @@ export function beginWeb(player, kind, hit) {
 export function perfectRelease(v) {
   const speed = v.length()
   v.y += 2.5 + Math.max(0, -v.y) * 0.7
-  v.setLength(Math.max(speed, Math.min(44, speed + 4.5)))
+  v.setLength(Math.max(speed, Math.min(MAX_CARRY, speed + 4.5)))
 }
 
 // A slack rope only pulls. Reel gently to gain altitude and direct steering
@@ -58,34 +64,47 @@ export function swing(player, wish, dt) {
   const outward = p.clone().sub(web.point)
   const distance = outward.length()
   outward.normalize()
+  const fall = v.y
   v.y -= 25 * dt
   v.addScaledVector(wish.clone().projectOnPlane(outward), 25 * dt)
   v.addScaledVector(outward, -5 * dt)
-  const limit = Math.min(44, Math.max(36, web.entrySpeed))
+  const limit = Math.min(MAX_CARRY, Math.max(36, web.entrySpeed))
   v.multiplyScalar(1 - 0.13 * dt).clampLength(0, limit)
   // Ratchet excess slack as the spider swings in, so a high-speed approach
   // still catches the rope at the bottom of the arc.
   const reel = Math.min(10, 2.5 + distance * 0.4)
   web.length = Math.max(1.2, Math.min(distance, web.length) - reel * dt)
-  const next = new V().copy(p).addScaledVector(v, dt).sub(web.point)
-  if (next.lengthSq() > web.length * web.length) {
-    next.setLength(web.length).add(web.point)
-    v.subVectors(next, p).multiplyScalar(1 / dt)
+  // Keep the step's travel distance as well as the rope length. Projecting
+  // the endpoint onto the sphere would throw away the radial speed of a dive.
+  // Solve |outward * distance + v * dt|² = length² for the radial component.
+  const speedSq = v.lengthSq()
+  const radial = (web.length ** 2 - distance ** 2 - speedSq * dt * dt) / (2 * distance * dt)
+  const taut = v.dot(outward) > radial
+  if (taut) {
+    v.projectOnPlane(outward)
+    // Directly below the anchor there may be no lateral motion to steer by.
+    if (v.lengthSq() < 1e-8) v.copy(player.forward).projectOnPlane(outward)
+    if (v.lengthSq() < 1e-8) v.set(0, 1, 0).projectOnPlane(outward)
+    if (radial < 0 && radial * radial >= speedSq) {
+      // Reeling can pull a stationary spider faster than its current speed.
+      v.copy(outward).multiplyScalar((web.length - distance) / dt)
+    } else {
+      v.setLength(Math.sqrt(Math.max(0, speedSq - radial ** 2))).addScaledVector(outward, radial)
+    }
   }
-  // One short timing window as the web catches a descent and starts
-  // redirecting it. Include wide, banked arcs where the line stays oblique.
-  web.fastestFall = Math.min(web.fastestFall ?? 0, v.y)
+  // The bottom is where the spider stops falling. An angle alone gives an
+  // early cue on fast or banked arcs, especially as the line reels in.
+  web.fastestFall = Math.min(web.fastestFall ?? 0, fall, v.y)
   const across = Math.sqrt(Math.max(0, v.lengthSq() - v.dot(outward) ** 2))
-  if (
-    web.fastestFall < -4 &&
-    v.y > web.fastestFall + 0.8 &&
-    web.elapsed > 0.22 &&
-    !web.windowEnd &&
-    outward.y < -0.55 &&
-    across > 11 &&
-    v.y > -0.4 * across
-  ) {
-    web.windowEnd = web.elapsed + 0.34
+  const catching = taut && web.fastestFall < -4 && outward.y < -0.5 && across > 11
+  web.approach = 0
+  if (catching && !web.windowEnd) {
+    if (fall <= 0 && v.y >= 0) web.windowEnd = web.elapsed + 0.34
+    else if (fall < v.y && v.y < 0) {
+      // Preview the catch in mint so a short swing still has an aiming cue.
+      const untilBottom = (-v.y * dt) / (v.y - fall)
+      web.approach = Math.max(0, 1 - untilBottom / 0.24)
+    }
   }
-  web.perfect = web.elapsed < web.windowEnd && across > 10 && outward.y < -0.5
+  web.perfect = web.elapsed < web.windowEnd && across > 10 && outward.y < -0.35 && v.y >= 0
 }

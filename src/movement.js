@@ -1,6 +1,6 @@
 import { Vector3 as V, Quaternion } from 'three'
 import { cast, AXES, RADIUS, support, containsStatic, contains } from './collision.js'
-import { beginWeb, perfectRelease, swing } from './web.js'
+import { beginWeb, MAX_CARRY, perfectRelease, swing } from './web.js'
 import { HALF_CITY, CEILING } from './bounds.js'
 import { steerWings } from './glide.js'
 import { chargeSling } from './slingshot.js'
@@ -61,6 +61,7 @@ export class Crawler {
 
   detach() {
     if (this.carrier) this.v.add(this.carried)
+    if (this.v.lengthSq() > MAX_CARRY ** 2) this.v.setLength(MAX_CARRY)
     this.carrier = null
     this.grounded = false
     this.gliding = false
@@ -78,12 +79,15 @@ export class Crawler {
   jump() {
     if (this.web?.kind === 'sling') this.release('sling')
     if (this.wall) {
-      const { normal, impact } = this.wall
+      const { normal, impact, speed } = this.wall
       // Keep the lateral component and reflect the incoming run away from
       // the wall. Only the spider turns. The player's aim stays put.
       this.v.y = 0
       this.v.projectOnPlane(normal).addScaledVector(normal, Math.max(14, impact))
-      this.v.clampLength(0, MAX_RUN)
+      // Keep the familiar kick height. Convert the rest of a high-speed
+      // impact into the rebound instead of applying the ground sprint cap.
+      const rebound = Math.sqrt(Math.max(0, speed * speed - 15 * 15))
+      this.v.clampLength(rebound, Math.max(rebound, MAX_RUN))
       this.v.y = 15
       this.detach()
       this.launchNormal = normal
@@ -96,15 +100,17 @@ export class Crawler {
     }
     const fromFloor = this.grounded && this.n.y > 0.55
     const jumping = !this.web && this.n.y > -0.55
+    const speed = this.v.length()
     if (!this.web) {
       // A late press after a running takeoff has the same arc as a normal jump.
       if (!this.grounded) this.v.y = 0
       this.v.addScaledVector(this.n, 12)
       if (Math.abs(this.n.y) < 0.55) this.v.y += 5
-    } else {
-      this.v.clampLength(0, MAX_RUN)
-      this.v.y += 4
-    }
+    } else this.v.y += 4
+    // Give the jump lift without shaving speed off a downward wall run or
+    // web exit. A jump that exactly cancels a fall pushes forward.
+    if (!this.v.lengthSq()) this.v.copy(this.forward)
+    if (this.v.lengthSq() < speed * speed) this.v.setLength(speed)
     this.detach()
     if (jumping) this.leap = { age: 0, held: true }
     if (fromFloor) this.earlyKick = 0.15
@@ -167,12 +173,13 @@ export class Crawler {
     if (running) {
       // Roll part of an impact into the next stride. In particular, a head-on
       // wall catch should lead straight into a climb instead of killing speed.
+      // The last zip step is shortened to stop at the exact anchor. A runner
+      // keeps the pull speed they had before that fractional step.
       const carry = zip
-        ? Math.min(ZIP_SPEED, Math.max(21, this.web.entrySpeed))
-        : Math.max(this.v.length(), Math.min(MAX_RUN, speed * 0.87))
+        ? Math.max(ZIP_SPEED, this.web.entrySpeed)
+        : Math.max(this.v.length(), speed * 0.87, speed - 4)
       this.v.copy(this.direction(input)).multiplyScalar(carry)
     } else if (zip) this.v.set(0, 0, 0)
-    else this.v.clampLength(0, MAX_RUN)
     if (speed > 8) this.action = 'land'
     this.web = null
     this.grounded = true
@@ -191,8 +198,13 @@ export class Crawler {
     this.p.copy(hit.point)
     this.web = null
     this.leap = null
-    const previous = this.wall?.normal.equals(normal) ? this.wall.impact : 0
-    this.wall = { normal, time: 0.23, impact: Math.max(previous, -this.v.dot(normal)) }
+    const previous = this.wall?.normal.equals(normal) ? this.wall : null
+    this.wall = {
+      normal,
+      time: 0.23,
+      impact: Math.max(previous?.impact ?? 0, -this.v.dot(normal)),
+      speed: Math.max(previous?.speed ?? 0, this.v.length()),
+    }
     this.v.projectOnPlane(normal)
     if (this.queuedJump > 0 || this.earlyKick > 0) {
       this.jump()
@@ -383,14 +395,19 @@ export class Crawler {
     if (zip) {
       const delta = this.web.target.clone().sub(this.p)
       distance = delta.length()
-      this.v.copy(delta).setLength(Math.min(ZIP_SPEED, distance / dt))
+      const speed = Math.max(ZIP_SPEED, this.web.entrySpeed)
+      this.v.copy(delta).setLength(Math.min(speed, distance / dt))
     } else if (this.web) swing(this, wish, dt)
     else if (this.gliding) this.glide(wish, dt, input.flight, input.pitch)
     else {
       this.diving = !!input.dive && !this.wall
       if (this.diving) {
         this.leap = null
-        this.v.y = Math.min(-4, this.v.y)
+        if (this.v.y > -4) {
+          const speed = this.v.length()
+          this.v.y = -4
+          if (this.v.lengthSq() < speed * speed) this.v.setLength(speed)
+        }
       }
       // Launch immediately. A short tap gets the original arc, then holding
       // briefly eases gravity. Once released, this jump cannot gain lift again.
@@ -399,7 +416,12 @@ export class Crawler {
       const lift = leap?.held && leap.age > 0.05 && leap.age < 0.19
       const terminal = this.diving || this.diveDrop ? -56 : -42
       const gravity = this.diving ? 68 : lift ? 15.5 : 25
-      this.v.y = Math.max(terminal, this.v.y - gravity * dt)
+      // A steep zip or web release can exceed terminal fall speed. Air
+      // resistance bleeds off the excess over time, never in one frame.
+      this.v.y =
+        this.v.y < terminal
+          ? Math.min(terminal, this.v.y + 12 * dt)
+          : Math.max(terminal, this.v.y - gravity * dt)
       if (this.diving) this.diveDrop -= this.v.y * dt
       // Give the kick time to separate from the wall even with W held.
       if (this.grace > 0 && !this.launchNormal.y && wish.dot(this.launchNormal) < -0.1) wish.set(0, 0, 0)
@@ -421,6 +443,7 @@ export class Crawler {
       }
       this.v.x = horizontal.x
       this.v.z = horizontal.z
+      if (this.v.lengthSq() > MAX_CARRY ** 2) this.v.setLength(MAX_CARRY)
     }
     const travel = this.v.length() * dt
     if (this.web) this.web.travel += travel

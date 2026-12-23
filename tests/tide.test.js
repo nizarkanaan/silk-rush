@@ -162,11 +162,15 @@ for (const first of [false, true]) {
       }
       move(7550)
       assert.equal(run.index, 4)
-      zip(-641, -220, 2300)
+      // Sprint zips now carry the full pull speed onto the wall. Ease off
+      // before the turn and let the spider coast through the gate.
+      zip(-641, -220, 1210)
       assert.equal(run.index, 6)
-      zip(0, -78, 2750)
+      zip(0, -78, 1475)
+      move(350, { x: 0, y: 0 })
       assert.equal(run.index, 9)
-      zip(-641, 0, 1290)
+      zip(-641, 0, 765)
+      move(350, { x: 0, y: 0 })
       assert.equal(run.index, 11)
       turn(641, 185)
       move(390)

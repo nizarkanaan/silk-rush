@@ -70,7 +70,9 @@ export class Orbit {
     pivot.addScaledVector(up, liftHit ? Math.max(0, liftHit.distance - 0.02) : raise)
     const behind = this.look.clone().negate()
     this.sail = M.damp(this.sail, p.gliding ? 1 : 0, 7, dt)
-    const length = (3.35 + this.sail * 1.25) * this.blend
+    // In portrait the webs and outstretched wings need a wider horizontal view.
+    const portrait = 1 - M.smoothstep(camera.aspect, 0.46, 1)
+    const length = (3.35 + this.sail * 1.25 + portrait * 1.15) * this.blend
     const obstacle = cast(p.boxes, pivot, behind, length + 0.07, 0.115)
     const allowed = obstacle ? Math.max(0, obstacle.distance - 0.06) : length
     this.distance = Math.min(allowed, M.lerp(this.distance, allowed, smooth(10)))
@@ -80,9 +82,10 @@ export class Orbit {
     const end = cast(p.boxes, p.p, line.clone().normalize(), line.length(), 0.09)
     if (end) camera.position.copy(end.point)
     this.showBody = this.blend > 0.21 && camera.position.distanceToSquared(p.p) > 2.95
-    const rush = this.options.reduceTilt ? 0 : M.smoothstep(p.pace, 6, MAX_RUN)
+    const pace = p.diving || p.diveDrop || p.gliding ? p.v.length() : p.pace
+    const rush = this.options.reduceTilt ? 0 : M.smoothstep(pace, 6, MAX_RUN)
     this.widen = M.damp(this.widen, rush, 6, dt)
-    camera.fov = 76 - 6 * this.blend + this.widen * (4 + 3 * this.blend)
+    camera.fov = 76 - 6 * this.blend + this.widen * (4 + 3 * this.blend) + portrait * 20
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
   }
