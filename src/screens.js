@@ -22,7 +22,7 @@ const controls = [
   ['W A S D', 'Crawl or steer in air'],
   ['Mouse or arrows', 'Look around'],
   ['Shift', 'Sprint, vault and run off edges'],
-  ['Space', 'Jump, kick off a wall or cancel zip'],
+  ['Space', 'Jump or wall kick · Hold for height'],
   ['Shift + Space', 'Hold while moving to chain jumps'],
   ['E', 'Hold to climb · Tap to grab or detach'],
   ['Left mouse', 'Hold to swing, release to fly'],
@@ -117,7 +117,7 @@ export function show(page, run, options, previous, map, position) {
       `<div class="controls">${controls
         .map(([key, label]) => `<div><kbd>${key}</kbd>${label}</div>`)
         .join('')}</div>
-    <p>Press Space as you hit a wall to bounce away. Hold E as you approach to climb. Aim at a gold reticle to use a web. If mouse capture is blocked, use arrows or middle-drag to look.</p>` +
+    <p>Tap Space at a wall to kick away or hold it to jump higher. Hold E to climb. Aim at a gold reticle to fire a web. Space releases it. If mouse capture is blocked, use arrows or middle-drag to look.</p>` +
         back,
     )
   if (page === 'pause')

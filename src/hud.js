@@ -13,7 +13,7 @@ const countdown = $('#counter'),
   pace = $('#pace')
 const hints = [
   '<kbd>WASD</kbd> Crawl &nbsp; <kbd>Shift</kbd> Sprint &nbsp; <kbd>Mouse</kbd> Look',
-  '<kbd>Space</kbd> Jump or kick off a wall &nbsp; · &nbsp; Hold <kbd>E</kbd> to climb',
+  'Tap <kbd>Space</kbd> to jump &nbsp; · &nbsp; Hold for extra height &nbsp; · &nbsp; Hold <kbd>E</kbd> to climb',
   'Hold <kbd>Shift</kbd> + <kbd>Space</kbd> while moving to chain jumps and build speed',
   'Aim high at a gold reticle &nbsp; · &nbsp; Hold <kbd>Left click</kbd> to swing',
   'Hold <kbd>Right mouse</kbd> to zip &nbsp; · &nbsp; Release to fly with your momentum',
@@ -101,7 +101,8 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback) {
     if (elapsed > 6) coach(hint)
     tip = hints[hint] ?? ''
   }
-  if (p.wall && rig.options.tips) tip = '<kbd>Space</kbd> Wall jump &nbsp; · &nbsp; <kbd>E</kbd> Climb'
+  if (p.wall && rig.options.tips)
+    tip = '<kbd>Space</kbd> Wall jump · Hold for height &nbsp; · &nbsp; <kbd>E</kbd> Climb'
   if (!locked && !fallback) tip = 'Click the city to capture the mouse &nbsp; · &nbsp; <kbd>Esc</kbd> Pause'
   if (fallback && tip === hints[0])
     tip =

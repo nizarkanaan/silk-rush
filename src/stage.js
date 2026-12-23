@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { createSpider } from './spider.js'
 import { createWorld } from './world.js'
-import { basis } from './camera.js'
 import { horizon } from './horizon.js'
 import { RADIUS } from './collision.js'
 import { createLighting } from './lighting.js'
@@ -165,16 +164,14 @@ export async function buildStage(canvas) {
     skyline(cam, dt, p.p, effects)
     updateSurfaces(dt, p.p, effects)
     breeze(cam, dt, p.p, effects)
-    const rot = basis(p.facing, p.n)
-    spider.root.position.copy(p.p).addScaledVector(p.n, -RADIUS + 0.012)
-    spider.root.quaternion.slerp(rot, 1 - Math.exp(-dt * 30))
     spider.root.visible = rig.showBody
-    spider.animate(dt, p.v.length(), p.grounded, p.web?.kind)
-    shadow.visible = rig.showBody && p.grounded
-    shadow.position.copy(spider.root.position)
-    // Leave clearance for raised walkways and roof trim beneath the feet.
-    if (p.n.y === 1) shadow.position.y += 0.053
-    shadow.quaternion.copy(rot)
+    const contact = spider.animate(dt, p)
+    shadow.visible = rig.showBody && !!contact
+    if (contact) {
+      // Leave clearance for raised walkways and roof trim beneath the feet.
+      shadow.position.copy(p.p).addScaledVector(contact, -RADIUS + (contact.y === 1 ? 0.065 : 0.012))
+      shadow.quaternion.setFromUnitVectors(yAxis, contact)
+    }
     silk.visible = anchor.visible = !!p.web
     if (p.web) {
       const point = p.web.point

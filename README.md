@@ -8,7 +8,9 @@ Play a gold-striped jumping spider in a sunset city. Climb Chime Tower, race acr
 
 Select **Open World** for untimed practice. From the starting roof, sprint forward with **W + Shift**, jump near the edge, then tap **Space** again as you reach the building across the street. You'll kick up and away while keeping your aim level.
 
-**Wall jumps and climbing** use separate inputs. Running into a wall leaves the camera upright. Hit it at an angle to slide along it. Tap **Space** just before impact, during contact or within about a quarter second after contact to kick away. Hold **E** on approach or tap it against the wall to start climbing. Once attached, continue with **W** or tap **E** to detach.
+**Jump height** depends on how long you press **Space**. Tap for a short arc or hold for about a fifth of a second for extra height. This works on the ground and on wall kicks. You launch immediately and keep your sideways speed.
+
+**Wall jumps and climbing** use separate inputs. Running into a wall leaves the camera upright. Hit it at an angle to slide along it. Press **Space** just before impact, during contact or within about a quarter second after contact to kick away. Hold **E** on approach or tap it against the wall to start climbing. Once attached, continue with **W** or tap **E** to detach.
 
 **Hold the right mouse button** to zip toward a gold reticle. Release it in flight to let go of the web and coast at your current velocity. Aim a little above your destination to allow for gravity. Hold all the way to the anchor to grip the surface. For a precise stop, let go of the movement keys before arrival.
 
@@ -24,7 +26,7 @@ For a long swing, approach a roof edge at speed. Aim high and slightly to one si
 | W A S D | Crawl relative to the camera or steer in the air |
 | Mouse / arrow keys | Look around and aim |
 | Shift | Hold to sprint, vault low obstacles and run off roofs |
-| Space | Jump, kick off a wall or break a web with a boost |
+| Space | Jump or kick off a wall. Hold for more height. Also breaks a web with a boost |
 | Shift + Space | Hold while moving to chain jumps and build speed |
 | E | Hold to climb or wrap over an edge. Tap at a wall to grab, or tap while attached to detach |
 | Left mouse | Hold to swing, release to fly |
@@ -92,7 +94,7 @@ The build emits a normal static site in `dist/` and a separate double-clickable 
 
 The original files were created with Blender 4.5.3 LTS through its Python module. Blender is only needed to edit or regenerate models.
 
-- [Spider source](blender/spider.blend) and [export notes](blender/spider.md). Eight legs use a hierarchy of hip, knee and ankle pivots. The runtime solves joint angles for alternating steps and poses for jumping, swinging and zipping in `src/spider.js`.
+- [Spider source](blender/spider.blend) and [export notes](blender/spider.md). Eight legs use a hierarchy of hip, knee and ankle pivots. The runtime solves joint angles for alternating steps, jumps, swings and zips in `src/spider.js`. On a wall jump, the spider braces its feet against the surface, pushes off with the nearer legs and turns into the outgoing arc independently of the camera.
 - [City source](blender/city.blend) and [export notes](blender/city.md). The Blender kit supplies the rooftop reservoir, chiller, stairwell, clock, beacon, streetlamp, tree and taxi. Three.js instances these modules across the city and generates building shells, shopfronts, windows, street markings and skybridges.
 - [Harbor source](blender/harbor.blend) and [generator](blender/harbor.py). Keep the bottom-center pivots and the root names `QuayCrane`, `CargoRed`, `CargoTeal` and `CargoGold`. The loader instances each module separately, so they can stay spread out in the editable scene.
 

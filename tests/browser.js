@@ -105,6 +105,17 @@ async function explore() {
   await key('c')
   await wait(350)
   await key('r')
+  const roof = (await state()).player.position[1]
+  await key('Space')
+  await wait(500)
+  const tapHeight = (await state()).player.position[1] - roof
+  await key('r')
+  await page.keyboard.down('Space')
+  await wait(500)
+  await page.keyboard.up('Space')
+  const holdHeight = (await state()).player.position[1] - roof
+  assert.ok(tapHeight > 2.8 && holdHeight > tapHeight + 0.35 && holdHeight < tapHeight + 0.65)
+  await key('r')
   await sprint(true)
   await wait(240)
   await page.keyboard.down('Space')

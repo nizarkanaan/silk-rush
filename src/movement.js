@@ -28,6 +28,7 @@ export class Crawler {
     this.edgeTime = 0
     this.queuedJump = 0
     this.wall = null
+    this.leap = null
     this.earlyKick = 0
     this.contactTime = 0
     this.action = null
@@ -52,6 +53,7 @@ export class Crawler {
     this.grounded = false
     this.web = null
     this.wall = null
+    this.leap = null
     this.earlyKick = this.queuedJump = this.edgeTime = 0
     this.launchNormal = this.n.clone()
     this.grace = 0.18
@@ -69,6 +71,7 @@ export class Crawler {
       this.v.y = 15
       this.detach()
       this.launchNormal = normal
+      this.leap = { age: 0, held: true }
       return true
     }
     if (!this.grounded && !this.web && this.edgeTime <= 0) {
@@ -76,6 +79,7 @@ export class Crawler {
       return false
     }
     const fromFloor = this.grounded && this.n.y === 1
+    const jumping = !this.web && this.n.y !== -1
     if (!this.web) {
       // A late press after a running takeoff has the same arc as a normal jump.
       if (!this.grounded) this.v.y = 0
@@ -86,6 +90,7 @@ export class Crawler {
       this.v.y += 4
     }
     this.detach()
+    if (jumping) this.leap = { age: 0, held: true }
     if (fromFloor) this.earlyKick = 0.15
     return true
   }
@@ -129,6 +134,7 @@ export class Crawler {
 
   land(hit, input) {
     this.wall = null
+    this.leap = null
     this.earlyKick = 0
     const running = input?.sprint && (input.x || input.y)
     const zip = this.web?.kind === 'zip'
@@ -159,6 +165,7 @@ export class Crawler {
     const remaining = Math.max(0, dt - hit.distance / this.v.length())
     this.p.copy(hit.point)
     this.web = null
+    this.leap = null
     const previous = this.wall?.normal.equals(normal) ? this.wall.impact : 0
     this.wall = { normal, time: 0.23, impact: Math.max(previous, -this.v.dot(normal)) }
     this.v.projectOnPlane(normal)
@@ -282,7 +289,12 @@ export class Crawler {
       this.v.copy(delta).setLength(Math.min(ZIP_SPEED, distance / dt))
     } else if (this.web) swing(this, wish, dt)
     else {
-      this.v.y = Math.max(-42, this.v.y - 25 * dt)
+      // Launch immediately. A short tap gets the original arc, then holding
+      // briefly eases gravity. Once released, this jump cannot gain lift again.
+      const leap = this.leap
+      if (leap && (!input.jump || this.v.y <= 0)) leap.held = false
+      const lift = leap?.held && leap.age > 0.05 && leap.age < 0.19
+      this.v.y = Math.max(-42, this.v.y - (lift ? 15.5 : 25) * dt)
       // Give the kick time to separate from the wall even with W held.
       if (this.grace > 0 && !this.launchNormal.y && wish.dot(this.launchNormal) < -0.1) wish.set(0, 0, 0)
       const horizontal = new V(this.v.x, 0, this.v.z)
@@ -314,6 +326,7 @@ export class Crawler {
         return this.slide(hit, dt, input)
       } else if (hit.normal.y === -1 && !input.attach) {
         this.v.y = 0
+        this.leap = null
         this.web = null
         return
       } else if (this.grace > 0 && hit.normal.y !== 1 && hit.normal.equals(this.launchNormal)) {
@@ -353,6 +366,7 @@ export class Crawler {
     const wish = this.direction(input)
     if (this.grounded) this.crawl(wish, input, dt)
     else this.fly(wish, dt, input)
+    if (this.leap) this.leap.age += dt
     if (this.v.lengthSq() > 0.1) {
       const direction = this.v.clone().projectOnPlane(this.n)
       if (direction.lengthSq() > 0.05) this.facing.copy(direction.normalize())

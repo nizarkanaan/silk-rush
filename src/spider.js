@@ -1,9 +1,24 @@
 import { asset } from './assets.js'
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { basis } from './camera.js'
+import { cast, RADIUS } from './collision.js'
 
 const UP = new Vector3(0, 1, 0)
+const RIGHT = new Vector3(1, 0, 0)
+const FOOT_HEIGHT = RADIUS - 0.012
+const { smoothstep } = MathUtils
 const TAU = Math.PI * 2
+
+// Look a fraction of a stride ahead, including when the kick is buffered
+// before impact. The input grace period can outlast physical wall contact.
+function nearWall(p, reach) {
+  if (p.n.y !== 1 || p.web) return
+  if (p.wall) return cast(p.boxes, p.p, p.wall.normal.clone().negate(), reach, RADIUS)
+  const approach = p.v.lengthSq() > 0.01 ? p.v.clone().normalize() : p.facing
+  const hit = cast(p.boxes, p.p, approach, reach, RADIUS)
+  if (hit && !hit.normal.y) return hit
+}
 
 // The Blender hierarchy supplies both the pivot locations and rest link lengths.
 // Solve for each raised knee in the vertical plane through the hip and ankle.
@@ -12,6 +27,8 @@ function legDriver(root, side, index) {
   const hip = root.getObjectByName('Hip' + id)
   const knee = root.getObjectByName('Knee' + id)
   const ankle = root.getObjectByName('Ankle' + id)
+  const toe = root.getObjectByName('Toe' + id)
+  const foot = hip.position.clone().add(toe.position)
   const upper = knee.position.clone()
   const lower = ankle.position.clone()
   const rest = upper.clone().add(lower)
@@ -25,16 +42,33 @@ function legDriver(root, side, index) {
     shin = new Vector3()
   const orientation = new Quaternion()
   const offset = ((index + (side < 0 ? 1 : 0)) % 2) * 0.5 + index * 0.036
+  const front = [1, 0.55, -0.38, -1][index]
 
-  return (phase, walk, flight, silk, zip) => {
+  return ({ phase, walk, flight, silk, zip, brace, kickSide, age, tuck, fall, planes }) => {
     const cycle = (phase + offset) % 1
     const lift = Math.max(0, Math.sin(cycle * TAU)) * walk
     const stride = Math.cos(cycle * TAU) * walk
     const reach = index === 0 ? 1 : index === 1 ? 0.5 : -0.35
+    // The front legs lead out of a jump. On a glancing kick the legs
+    // nearest the wall drive through a longer stroke, mirrored on either side.
+    const inside = Math.max(0, -side * kickSide)
+    const stroke = age - 0.012 * index - inside * 0.027
+    const push = smoothstep(stroke, 0, 0.055) * (1 - smoothstep(stroke, 0.055, 0.21))
     span.copy(rest)
     span.x += side * (0.042 * lift - flight * (0.075 + silk * 0.055 + zip * 0.085))
     span.z += stride * 0.104 - reach * flight * (0.054 + silk * 0.045 + zip * 0.092)
     span.y += 0.104 * lift + flight * (0.12 + silk * 0.07 * reach)
+    span.x += side * (0.055 * brace - 0.085 * tuck + 0.06 * fall + 0.065 * push)
+    span.z += front * (0.13 * tuck - 0.1 * push - 0.035 * fall)
+    span.y += 0.05 * tuck - 0.085 * fall + push * (0.13 * front - 0.19 * inside - 0.045)
+
+    // Clip toe targets to the real wall and floor in the animated body's
+    // local frame. The knees can fold against a wall while the feet stay put.
+    for (const { normal, clearance, plant } of planes) {
+      const gap = span.dot(normal) + foot.dot(normal) + clearance
+      if (gap < 0) span.addScaledVector(normal, -gap)
+      else if (plant) span.addScaledVector(normal, -gap * plant * (0.5 + inside * 0.5))
+    }
     const distance = MathUtils.clamp(span.length(), Math.abs(a - b) + 0.001, a + b - 0.001)
     direction.copy(span).normalize()
     const along = (a * a - b * b + distance * distance) / (2 * distance)
@@ -53,6 +87,10 @@ function legDriver(root, side, index) {
 
 export async function createSpider() {
   const { scene: root } = await new GLTFLoader().loadAsync(asset('models/spider.glb'))
+  return rigSpider(root)
+}
+
+export function rigSpider(root) {
   const mantle = root.getObjectByName('Mantle')
   const restHeight = mantle.position.y
   const legs = [-1, 1].flatMap((side) => [0, 1, 2, 3].map((i) => legDriver(root, side, i)))
@@ -60,29 +98,90 @@ export async function createSpider() {
     if (object.isMesh) object.castShadow = true
   })
 
+  const localUp = new Vector3(),
+    inverse = new Quaternion(),
+    pitch = new Quaternion()
   let phase = 0,
     clock = 0,
     walk = 0,
     flight = 0,
     silk = 0,
     zip = 0
-  function animate(dt, speed, grounded, webKind) {
+  function animate(dt, p) {
     clock += dt
+    const { grounded, v, n, facing } = p
+    const webKind = p.web?.kind
+    const speed = v.length()
+    const age = p.leap?.age ?? Infinity
+    const reach = p.wall ? 0.6 : Math.max(0.7, speed * 0.095)
+    const wall = nearWall(p, reach)
+    const kick = age < 0.28 && !p.launchNormal.y && !wall
+    const normal = wall?.normal ?? (kick ? p.launchNormal : null)
+    const brace = wall ? 1 - smoothstep(wall.distance, 0, reach) : 0
+    const spring = 1 - smoothstep(age, 0.018, 0.23)
+    const air = !grounded && !webKind ? 1 - brace : 0
+    const fall = smoothstep(-v.y, 1, 12) * air
+    const tuck = (1 - smoothstep(Math.abs(v.y), 1, 9)) * air * (1 - spring)
+    const target = basis(facing, n)
+    const tilt = air * (0.19 * smoothstep(v.y, 0, 10) + 0.17 * spring) - 0.15 * fall
+    target.multiply(pitch.setFromAxisAngle(RIGHT, tilt))
+
+    // Roll just the character onto the facade. Face along a side slide,
+    // or upwards for a head-on hit. Peel off into the outgoing velocity.
+    let kickSide = 0
+    const floor =
+      grounded && n.y === 1
+        ? { normal: UP, point: p.p, distance: 0 }
+        : normal || fall
+          ? cast(p.boxes, p.p, UP.clone().negate(), 0.65, RADIUS)
+          : null
+    if (normal) {
+      const along = new Vector3(v.x, 3.8, v.z).projectOnPlane(normal).normalize()
+      kickSide = along.x * normal.z - along.z * normal.x
+      // Split the stance between wall and pavement at the base of a building.
+      const bank = floor ? 0.5 + 0.5 * smoothstep(floor.distance, 0, 0.65) : 1
+      target.slerp(basis(along, normal), (kick ? spring : brace) * bank)
+    }
+    root.quaternion.slerp(target, 1 - Math.exp(-dt * (wall ? 56 : 30)))
+    localUp.copy(UP).applyQuaternion(root.quaternion)
+    root.position.copy(p.p).addScaledVector(localUp, -FOOT_HEIGHT)
+    inverse.copy(root.quaternion).invert()
+    const planes = []
+    const behind = kick && age < 0.05 && cast(p.boxes, p.p, normal.clone().negate(), 0.65, RADIUS)
+    for (const hit of [wall || behind, floor]) {
+      if (!hit) continue
+      const axis = hit.normal
+      const gap = axis.dot(p.p) - axis.dot(hit.point)
+      const local = axis.clone().applyQuaternion(inverse)
+      // Allow for the long abdomen when the body is pitched into a corner.
+      const offset = Math.max(0, 0.33 * Math.abs(local.z) - gap)
+      root.position.addScaledVector(axis, offset)
+      planes.push({
+        normal: local,
+        clearance: axis.dot(root.position) - axis.dot(hit.point) + FOOT_HEIGHT,
+        plant: hit === behind ? 1 - smoothstep(age, 0.012, 0.05) : 0,
+      })
+    }
+
     const pace = Math.min(7.5, speed * 0.21 + 2.8)
-    walk = MathUtils.damp(walk, grounded ? Math.min(speed, 1) : 0, 22, dt)
-    flight = MathUtils.damp(flight, grounded ? 0 : 1, 17, dt)
+    walk = MathUtils.damp(walk, Math.min(speed, 1) * (grounded ? 1 : 0.52 * brace), 22, dt)
+    flight = MathUtils.damp(flight, grounded ? 0 : 1 - brace, wall ? 42 : 17, dt)
     silk = MathUtils.damp(silk, webKind ? 1 : 0, 14, dt)
     zip = MathUtils.damp(zip, webKind === 'zip' ? 1 : 0, 22, dt)
     phase = (phase + pace * walk * dt) % 1
-    for (const pose of legs) pose(phase, walk, flight, silk, zip)
+    const motion = { phase, walk, flight, silk, zip, brace, kickSide, age, tuck, fall, planes }
+    for (const pose of legs) pose(motion)
     mantle.position.y =
       restHeight +
       Math.sin(clock * 3.6) * 0.005 +
       Math.sin(phase * TAU * 2) * walk * 0.012 +
       flight * 0.026 -
-      (grounded ? flight * 0.075 : 0)
-    mantle.rotation.x = Math.sin(clock * 2.8) * 0.017 + flight * (0.15 - silk * 0.225)
-    mantle.rotation.z = Math.sin(phase * TAU) * walk * 0.044
+      brace * 0.022 -
+      (grounded ? flight * 0.07 : 0)
+    mantle.rotation.x = Math.sin(clock * 2.8) * 0.017 + flight * (0.07 - silk * 0.145) + 0.1 * spring
+    mantle.rotation.z = Math.sin(phase * TAU) * walk * 0.044 - kickSide * (brace * 0.1 + spring * 0.18)
+    if (grounded) return n
+    if (wall && wall.distance < 0.015) return wall.normal
   }
   return { root, animate }
 }
