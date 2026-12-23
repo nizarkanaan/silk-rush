@@ -1,0 +1,191 @@
+import * as T from 'three'
+import { createSpider } from './spider.js'
+import { createWorld } from './world.js'
+import { basis } from './camera.js'
+import { horizon } from './horizon.js'
+import { RADIUS } from './collision.js'
+
+function sunset(scene) {
+  scene.fog = new T.Fog(0xd79cac, 42, 158)
+  const sky = new T.Mesh(
+    new T.SphereGeometry(280, 48, 24),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      vertexShader: `varying vec3 ray;
+      void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec3 ray;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.54);}
+      float noise(vec2 uv){
+        vec2 i=floor(uv), f=fract(uv); f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+      }
+      void main(){
+        vec3 d=normalize(ray);
+        float h=max(0.,d.y);
+        vec3 light=normalize(vec3(-.715,.365,-1.));
+        float dist=length(light-d);
+        vec3 sky=mix(vec3(.90,.43,.40),vec3(.47,.19,.39),smoothstep(.0,.47,h));
+        sky=mix(sky,vec3(.046,.059,.21),smoothstep(.26,.87,h));
+        vec2 uv=d.xz/(h+.12)*vec2(2.,5.);
+        float clouds=noise(uv)*.55+noise(uv*2.3)*.27+noise(uv*5.7)*.12+noise(uv*15.)*.06;
+        sky=mix(sky,vec3(1.,.54,.37),smoothstep(.48,.77,clouds)*smoothstep(.01,.27,h)*(1.-h)*.62);
+        sky+=vec3(.78,.31,.055)*exp(-dist*3.) + vec3(1.,.69,.19)*exp(-dist*11.);
+        sky+=vec3(1.,.94,.68)*(1.-smoothstep(.067,.069,dist));
+        gl_FragColor=vec4(sky,1.);
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+  scene.add(sky, new T.HemisphereLight(0xffefff, 0xb4a0c2, 1.65))
+  const sun = new T.DirectionalLight(0xffd1a4, 2.5)
+  sun.position.set(-68, 48, -95)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  Object.assign(sun.shadow.camera, { left: -123, right: 123, top: 110, bottom: -110, near: 0.1, far: 310 })
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.normalBias = 0.08
+  sun.shadow.bias = -0.00025
+  scene.add(sun)
+  return sky
+}
+
+function makeGate(color) {
+  const group = new T.Group()
+  for (const [r, width, opacity] of [
+    [1, 0.048, 1],
+    [1.085, 0.009, 0.85],
+    [1, 0.12, 0.15],
+  ]) {
+    group.add(
+      new T.Mesh(
+        new T.TorusGeometry(r, width, 8, 64),
+        new T.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity,
+          depthWrite: false,
+        }),
+      ),
+    )
+  }
+  group.add(
+    new T.Mesh(
+      new T.CircleGeometry(1, 48),
+      new T.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.085,
+        depthWrite: false,
+        side: T.DoubleSide,
+      }),
+    ),
+  )
+  return group
+}
+
+function makeShadow() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 96
+  const ctx = c.getContext('2d')
+  const glow = ctx.createRadialGradient(48, 48, 1, 48, 48, 48)
+  glow.addColorStop(0, 'rgba(11,6,23,.88)')
+  glow.addColorStop(0.53, 'rgba(14,6,27,.5)')
+  glow.addColorStop(1, 'rgba(9,4,21,0)')
+  ctx.fillStyle = glow
+  ctx.fillRect(0, 0, 96, 96)
+  return new T.Mesh(
+    new T.PlaneGeometry(1.7, 1.65).rotateX(-Math.PI * 0.5),
+    new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }),
+  )
+}
+
+export async function buildStage(canvas) {
+  const scene = new T.Scene()
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  const sky = sunset(scene)
+  const skyline = horizon(scene)
+  const [world, spider] = await Promise.all([createWorld(scene), createSpider()])
+  const shadow = makeShadow()
+  // The static shadow map is baked once. A contact decal follows the moving feet.
+  spider.root.traverse((child) => {
+    child.castShadow = false
+    if (!child.isMesh) return
+    // Warm edge lighting keeps dark legs legible against the shadowed streets.
+    child.material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        float rim = pow(1. - max(0.,dot(normal,normalize(vViewPosition))),3.);
+        outgoingLight += vec3(.45,.19,.045)*rim*(.25+.75*max(0.,normal.y));
+        #include <opaque_fragment>
+      `,
+      )
+    }
+  })
+  const silk = new T.Mesh(
+    new T.CylinderGeometry(0.015, 0.026, 1, 7),
+    new T.MeshBasicMaterial({ color: 0xfffdf1 }),
+  )
+  const anchor = new T.Mesh(new T.IcosahedronGeometry(0.105, 1), new T.MeshBasicMaterial({ color: 0xffdd55 }))
+  const gates = [makeGate(0xffdc36), makeGate(0xfff8dd)]
+  scene.add(spider.root, shadow, silk, anchor, ...gates)
+  const yAxis = new T.Vector3(0, 1, 0)
+  const temp = new T.Vector3()
+
+  function resize(camera) {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6))
+    renderer.setSize(innerWidth, innerHeight, false)
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+  }
+
+  function draw(p, rig, run, dt) {
+    const cam = rig.camera
+    sky.position.copy(cam.position)
+    skyline(cam)
+    const rot = basis(p.facing, p.n)
+    spider.root.position.copy(p.p).addScaledVector(p.n, -RADIUS + 0.012)
+    spider.root.quaternion.slerp(rot, 1 - Math.exp(-dt * 30))
+    spider.root.visible = rig.showBody
+    spider.animate(dt, p.v.length(), p.grounded, p.web?.kind)
+    shadow.visible = rig.showBody && p.grounded
+    shadow.position.copy(spider.root.position)
+    shadow.quaternion.copy(rot)
+    silk.visible = anchor.visible = !!p.web
+    if (p.web) {
+      const point = p.web.point
+      anchor.position.copy(point)
+      const from = p.p.clone()
+      if (!rig.showBody)
+        from
+          .copy(cam.position)
+          .addScaledVector(rig.look, 0.2)
+          .add(new T.Vector3(0.18, -0.18, 0).applyQuaternion(cam.quaternion))
+      silk.position.lerpVectors(from, point, 0.5)
+      silk.scale.y = temp.subVectors(point, from).length()
+      silk.quaternion.setFromUnitVectors(yAxis, temp.normalize())
+    }
+    gates.forEach((mesh, i) => {
+      const g = run?.course.gates[run.index + i]
+      mesh.visible = !!g
+      if (!g) return
+      const isZip = run.course.type === 'Precision'
+      mesh.position.copy(g.center)
+      mesh.scale.setScalar(g.radius * (isZip ? 0.93 : 0.82))
+      if (isZip) mesh.lookAt(temp.copy(g.center).add(g.respawn.up))
+      else {
+        mesh.position.addScaledVector(g.respawn.up, g.radius * 0.47)
+        const prev = run.course.gates[run.index + i - 1]?.center ?? run.course.start.position
+        mesh.lookAt(temp.copy(prev).addScaledVector(g.respawn.up, g.radius * 0.47))
+      }
+    })
+    world.update(dt)
+    renderer.render(scene, cam)
+  }
+  return { boxes: world.boxes, draw, resize }
+}

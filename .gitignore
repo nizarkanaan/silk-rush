@@ -1,0 +1,10 @@
+node_modules/
+dist/*
+!dist/Silk Rush.html
+output/
+progress.md
+*.blend1
+.DS_Store
+*.log
+.env
+.env.*

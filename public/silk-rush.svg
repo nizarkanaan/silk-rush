@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 259" role="img" aria-label="Silk Rush">
+ <defs>
+ <linearGradient id="honey" x2="0" y2="100%">
+   <stop stop-color="#ffea59"/><stop offset=".58" stop-color="#ffce21"/><stop offset="1" stop-color="#ffac14"/>
+ </linearGradient>
+ <g id="silk" fill-rule="evenodd">
+   <path d="M24 0H108L104 27H43L42 39H91L104 53 99 92 80 107H0L5 79H63L65 67H16L3 54 8 15Z"/>
+   <path d="M116 0H152L141 107H105Z"/>
+   <path d="M161 0H198L189 78H235L229 107H149Z"/>
+   <path d="M247 0H283L279 40 314 0H358L306 54 348 107H302L276 69 272 107H236Z"/>
+ </g>
+ <g id="rush" fill-rule="evenodd">
+   <path d="M13 0H101L113 14 108 55 89 69 108 109H68L53 74H41L37 109H1ZM46 26L44 49H72L75 26Z"/>
+   <path d="M121 0H158L150 79H178L187 0H224L214 91 196 109H126L112 94Z"/>
+   <path d="M245 0H326L322 27H264L262 39H310L323 54 318 93 300 109H217L222 80H280L282 68H234L221 55 226 16Z"/>
+   <path d="M335 0H372L368 40H397L401 0H438L426 109H390L394 69H365L360 109H323Z"/>
+ </g>
+ </defs>
+ <g transform="translate(36 34) rotate(-4) skewX(-7) scale(.92 .95)">
+ <g transform="translate(23 0)">
+ <g stroke="#110f25" stroke-width="11" stroke-linejoin="round" fill="#110f25"><use href="#silk" y="6"/></g>
+ <use href="#silk" fill="#fffdf3"/>
+ <path fill="#fffdf3" d="M-33 3L50 0 12 12ZM-5 22L25 19 18 25ZM-42 80H40L9 90Z"/>
+ <g fill="none" stroke="#fffcf2" stroke-linecap="round" stroke-linejoin="round">
+ <path stroke-width="2.6" d="M313 60L405 5Q389 50 410 110M405 5L359 110M405 5L320 85M357 28Q369 37 366 42Q376 46 378 64Q388 58 399 67M335 46Q348 49 345 62Q364 65 366 90Q382 80 405 93M379 21Q387 25 385 26Q390 29 392 37Q398 33 401 37"/>
+ <path stroke-width="1.5" d="M405 5L414 -7M405 5L415 1"/>
+ </g></g>
+ <g transform="translate(0 112)">
+ <use href="#rush" y="7" stroke="#100e24" stroke-width="11" stroke-linejoin="round" fill="#100e24"/>
+ <use href="#rush" fill="url(#honey)"/>
+ <path fill="#ffdf38" d="M-19 2L55 0 16 10ZM-28 27H29L13 35Z"/>
+ <path fill="#ffbc15" d="M329 104L473 99 420 109H345Z"/>
+ </g>
+ </g>
+</svg>

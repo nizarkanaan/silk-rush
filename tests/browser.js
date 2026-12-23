@@ -1,0 +1,221 @@
+import { chromium } from 'playwright'
+import { mkdir } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+const url = process.env.GAME_URL || 'http://localhost:5173/'
+const out = 'output/browser'
+await mkdir(out, { recursive: true })
+const browser = await chromium.launch({
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+})
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+page.on('console', (msg) => {
+  if (msg.type() === 'error') errors.push(msg.text())
+})
+const state = () => page.evaluate(() => JSON.parse(window.render_game_to_text()))
+const wait = (ms) => page.evaluate((ms) => window.advanceTime(ms), ms)
+const shot = async (name) => {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))))
+  return page.screenshot({ path: out + '/' + name + '.png' })
+}
+const click = (action) => page.locator('[data-action=' + action + ']').click()
+const key = (name) => page.keyboard.press(name)
+const load = async () => {
+  await page.goto(url + '?manual')
+  await page.waitForFunction(
+    () => window.render_game_to_text && JSON.parse(window.render_game_to_text()).ready,
+  )
+  await page.evaluate(() => document.fonts.ready)
+}
+const enter = async (action) => {
+  await click(action)
+  await page.waitForFunction(() => {
+    const s = JSON.parse(window.render_game_to_text())
+    return s.locked || s.fallback
+  })
+  const s = await state()
+  console.log(action, s.page, s.locked ? 'pointer lock' : 'fallback', s.aim)
+}
+const sprint = async (on) => {
+  for (const k of ['Shift', 'w']) await page.keyboard[on ? 'down' : 'up'](k)
+}
+const look = async (dx, dy = 0) => {
+  // Supply movement deltas even when headless Chrome denies pointer capture.
+  await page.locator('canvas').dispatchEvent('mousemove', { movementX: dx, movementY: dy, buttons: 4 })
+  await wait(350)
+}
+const zip = async () => {
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.up({ button: 'right' })
+}
+
+async function explore() {
+  await enter('explore')
+  await wait(100)
+  await shot('open')
+  assert.ok(Array.isArray((await state()).aim))
+  await page.mouse.down()
+  await wait(350)
+  assert.equal((await state()).player.web, 'swing')
+  await shot('swing')
+  await page.mouse.up()
+  assert.equal((await state()).player.web, null)
+  assert.ok(!(await state()).player.grounded)
+  await key('r')
+  await zip()
+  await wait(200)
+  assert.equal((await state()).player.web, 'zip')
+  await shot('zipping')
+  await zip()
+  assert.equal((await state()).player.web, null)
+  await key('r')
+  await zip()
+  await wait(900)
+  assert.equal((await state()).player.normal[0], 1)
+  await shot('wall')
+  await key('c')
+  await wait(450)
+  await shot('wall-first')
+  assert.equal((await state()).camera.first, true)
+  await key('Space')
+  await wait(200)
+  assert.ok(!(await state()).player.grounded)
+  await key('r')
+  await look(0, -600)
+  await zip()
+  await wait(90)
+  assert.equal((await state()).player.web, null)
+  assert.match((await state()).message, /Aim at a surface|Out of range/)
+  await shot('sky')
+  await key('r')
+  await key('e')
+  await wait(80)
+  assert.ok(!(await state()).player.grounded)
+  await key('e')
+  assert.ok((await state()).player.grounded)
+  await key('c')
+  await wait(350)
+  await key('Escape')
+  await shot('pause')
+  assert.equal((await state()).page, 'pause')
+  await enter('resume')
+  await key('Escape')
+  await click('home')
+}
+
+async function tower() {
+  await enter('race-2')
+  await wait(420)
+  await shot('countdown')
+  await sprint(true)
+  await wait(3850)
+  await shot('climb')
+  await key('c')
+  await wait(500)
+  await shot('climb-first')
+  await wait(2100)
+  await sprint(false)
+  await shot('finish')
+  assert.equal((await state()).page, 'result')
+  await enter('retry')
+  assert.equal((await state()).challenge.cleared, 0)
+  await key('Escape')
+  await click('races')
+}
+
+async function switchback() {
+  await enter('race-3')
+  await wait(3200)
+  await shot('precision')
+  for (let i = 0; i < 5; i++) {
+    if (i === 1) {
+      await key('r')
+      await wait(370)
+      assert.equal((await state()).challenge.cleared, 1)
+    }
+    if (i === 2) {
+      await key('c')
+      await wait(420)
+      await shot('precision-third')
+    }
+    if (i) {
+      const { player, camera, challenge } = await state()
+      const dy = challenge.next[1] - player.position[1]
+      const dz = challenge.next[2] - player.position[2]
+      const yaw = Math.atan2(-dz * player.normal[0], dy)
+      const pitch = Math.atan2(camera.first ? 9.3 : 8.58, Math.hypot(dy, dz))
+      const heading = Math.atan2(-player.forward[2] * player.normal[0], player.forward[1])
+      await look(Math.round((yaw - heading) / 0.00245), Math.round((camera.pitch - pitch) / 0.00245))
+    }
+    await zip()
+    await wait(820)
+    assert.equal((await state()).challenge.cleared, i + 1)
+  }
+  assert.equal((await state()).page, 'result')
+  await click('races')
+}
+
+async function race(rooftops) {
+  await enter(rooftops ? 'race-1' : 'race-0')
+  await wait(3100)
+  const gates = (await state()).challenge.gates
+  for (let i = 0; i < gates; i++) {
+    const { player, challenge } = await state()
+    const dx = challenge.next[0] - player.position[0],
+      dz = challenge.next[2] - player.position[2]
+    const heading = Math.atan2(player.forward[0], -player.forward[2])
+    let yaw = Math.atan2(dx, -dz) - heading
+    yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw))
+    await look(Math.round(yaw / 0.00245))
+    const distance = Math.hypot(dx, dz)
+    if (i === 2) await key('c')
+    if (i === 0) await shot(rooftops ? 'roofs' : 'street')
+    await sprint(true)
+    if (rooftops) {
+      await wait(1000 * ((distance - 25) / 16 + 0.105))
+      await key('Space')
+      await wait(1180)
+      if (i === 0) await shot('landing')
+    } else await wait(1000 * ((distance - 3) / 16 + 0.105))
+    for (let j = 0; j < 20 && (await state()).challenge.cleared === i; j++) await wait(90)
+    await sprint(false)
+    await wait(350)
+    assert.equal((await state()).challenge.cleared, i + 1)
+  }
+  assert.equal((await state()).page, 'result')
+  await click('races')
+}
+
+try {
+  await load()
+  await shot('menu')
+  await click('controls')
+  await shot('controls')
+  await key('Escape')
+  await click('settings')
+  await shot('settings')
+  await page.locator('#reduceTilt').check()
+  await page.locator('#reduceTilt').uncheck()
+  await click('back')
+  await explore()
+  await click('races')
+  await shot('selector')
+  await tower()
+  await switchback()
+  await race(false)
+  await race(true)
+  await load()
+  await click('races')
+  await shot('saved')
+  assert.equal(await page.locator('.course b svg').count(), 4)
+  assert.deepEqual(errors, [])
+  console.log('Browser checks passed. Four completion records persisted across reload.')
+} catch (error) {
+  await shot('failure')
+  console.error(await state(), errors)
+  throw error
+} finally {
+  await browser.close()
+}

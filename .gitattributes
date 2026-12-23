@@ -1,0 +1,1 @@
+dist/*.html -diff -text linguist-generated=true

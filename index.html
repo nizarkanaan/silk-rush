@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#12112a">
+  <title>Silk Rush</title>
+  <link rel="icon" href="./mark.svg">
+  <link rel="preload" href="./sunset.png" as="image">
+</head>
+<body>
+  <canvas id="game" aria-label="Silk Rush 3D city"></canvas>
+  <div id="art"></div>
+  <main id="screen"></main>
+  <section id="hud" hidden>
+    <div id="mode"></div>
+    <div id="clock"></div>
+    <div id="counter"></div>
+    <div id="reticle"><i></i></div>
+    <div id="marker"></div>
+    <div id="message" role="status"></div>
+    <div id="onboard"></div>
+    <div id="status"></div>
+  </section>
+  <nav id="tools">
+    <button data-action="sound" title="Mute sound"></button>
+    <button data-action="full" title="Fullscreen"></button>
+  </nav>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

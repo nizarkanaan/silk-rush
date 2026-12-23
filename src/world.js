@@ -1,0 +1,509 @@
+import { asset } from './assets.js'
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+
+// Separate deterministic layout so the physics tests run against exactly the rendered city.
+const downtown = [
+  [32, 23, 29, 35],
+  [18, 26, 44, 23],
+  [24, 13, 18, 28],
+  [36, 20, 15, 22],
+]
+function randomStream(seed) {
+  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+}
+
+export function cityLayout() {
+  const rand = randomStream(1358)
+  const boxes = [],
+    buildings = [],
+    modules = {},
+    bridges = []
+  const solid = (x, y, z, w, h, d) => {
+    const box = new T.Box3(new T.Vector3(x - w / 2, y, z - d / 2), new T.Vector3(x + w / 2, y + h, z + d / 2))
+    boxes.push(box)
+  }
+  function place(type, x, y, z, rotation = 0) {
+    ;(modules[type] ??= []).push({ x, y, z, rotation })
+    switch (type) {
+      case 'Reservoir':
+        solid(x, y, z, 1.97, 1.42, 1.97)
+        solid(x, y + 1.42, z, 3.36, 3.51, 3.36)
+        break
+      case 'Chiller':
+        solid(x, y, z, 3.36, 1.47, 2.36)
+        break
+      case 'Access':
+        solid(x, y, z, 5, 3.21, 4)
+        break
+      case 'Beacon':
+        solid(x, y, z, 5.62, 3.25, 5.62)
+        solid(x, y + 3.25, z, 4.42, 4.6, 4.42)
+        solid(x, y + 7.85, z, 3, 1.28, 3)
+        solid(x, y + 9.13, z, 1.98, 1.15, 1.98)
+        solid(x, y + 10.28, z, 0.65, 3.72, 0.65)
+        solid(x, y + 14, z, 0.32, 4, 0.32)
+        break
+      case 'Laurel':
+        solid(x, y, z, 0.38, 1.77, 0.38)
+        solid(x, y + 1.77, z, 1.93, 2.34, 1.93)
+        break
+      case 'Lamp':
+        solid(x, y, z, 0.25, 5.32, 0.25)
+        break
+      case 'Taxi':
+        solid(x, y, z, 1.64, 1, 3.97)
+        solid(x, y + 1, z, 1.55, 0.59, 2.41)
+        break
+    }
+  }
+  solid(0, -8, 0, 240, 8, 240)
+  function tower(x, z, w, d, h, style) {
+    buildings.push({ x, z, w, d, h, style })
+    solid(x, 0, z, w, h, d)
+    if (x === 15 && z === -15) {
+      place('Beacon', 8.9, h, -21)
+      place('Clock', x, 34, -5)
+      place('Chiller', 21, h, -21)
+      return
+    }
+    // Keep the two center lines clear on every full-sized rooftop.
+    const sx = rand() > 0.5 ? 1 : -1
+    const sz = rand() > 0.5 ? 1 : -1
+    const narrow = w < 12 || d < 12
+    const dx = w < 12 ? 0 : 6 * sx,
+      dz = d < 12 ? 0 : 6 * sz
+    const detail = rand()
+    place(detail < 0.26 ? 'Reservoir' : detail < 0.62 ? 'Access' : 'Chiller', x + dx, h, z + dz)
+    if (!narrow && rand() < 0.83) place('Chiller', x - dx, h, z - dz)
+    if (!narrow && detail > 0.55 && rand() < 0.53) place('Reservoir', x + dx, h, z - dz)
+  }
+
+  for (let x = -105; x <= 105; x += 30) {
+    for (let z = -105; z <= 105; z += 30) {
+      const fixed = downtown[(z + 45) / 30]?.[(x + 45) / 30]
+      const style = x === 15 && z === -15 ? 0 : Math.floor(rand() * 6)
+      const high = () => Math.floor(rand() * 34) + 11
+      if (fixed || rand() < 0.56) {
+        tower(x, z, 20, 20, fixed ?? high(), style)
+      } else {
+        const alleyX = rand() > 0.5
+        for (const s of [-1, 1]) {
+          tower(
+            x + (alleyX ? 6 * s : 0),
+            z + (alleyX ? 0 : 6 * s),
+            alleyX ? 8 : 20,
+            alleyX ? 20 : 8,
+            high(),
+            (style + s + 6) % 6,
+          )
+        }
+      }
+      if (rand() < 0.6) place('Laurel', x - 11, 0, z + 6)
+      if (rand() < 0.75) place('Lamp', x + 6, 0, z - 11.12)
+      if (rand() < 0.55) place('Taxi', x + 12.8, 0, z - 6, rand() < 0.5 ? 0 : Math.PI)
+    }
+  }
+  for (const [x, y, z] of [
+    [-30, 9, 15],
+    [30, 12, 45],
+    [-30, 13, -45],
+  ]) {
+    bridges.push({ x, y, z })
+    solid(x, y, z, 10, 1, 6)
+  }
+  return { boxes, buildings, modules, bridges }
+}
+
+function context(w, h = w) {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  return c.getContext('2d')
+}
+function fill(c, color, ...args) {
+  c.fillStyle = color
+  c.fillRect(...args)
+}
+function texture(c) {
+  const map = new T.CanvasTexture(c.canvas)
+  map.colorSpace = T.SRGBColorSpace
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.anisotropy = 4
+  return map
+}
+function gradient(c, y, h, ...colors) {
+  const g = c.createLinearGradient(0, y, 0, y + h)
+  colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color))
+  return g
+}
+function grit(c, rand, count) {
+  for (let i = 0; i < count; i++) {
+    fill(
+      c,
+      i % 2 ? '#11162422' : '#ffffee25',
+      rand() * c.canvas.width,
+      rand() * c.canvas.height,
+      rand() * 2 + 0.5,
+      rand() * 1.7 + 0.5,
+    )
+  }
+}
+
+const palettes = [
+  ['#b87254', '#573542', '#ffd49e'],
+  ['#804656', '#572e44', '#ca7770'],
+  ['#304766', '#1f2f48', '#71909c'],
+  ['#5a6684', '#2e4160', '#b3b7bb'],
+  ['#68938e', '#344d60', '#b7d5c5'],
+  ['#cf937b', '#714552', '#ffcd95'],
+]
+// A 6-bay, 12-storey tile. Warm panes also go into an independent emission map.
+function facade(style) {
+  const [wall, shadow, trim] = palettes[style]
+  const c = context(768, 1536),
+    glow = context(384, 768)
+  fill(c, wall, 0, 0, 768, 1536)
+  fill(glow, 'black', 0, 0, 384, 768)
+  glow.scale(0.5, 0.5)
+  const rand = randomStream(440 + style)
+  if (style === 1 || style === 5) {
+    for (let row = 0; row < 192; row++)
+      for (let k = -1; k < 32; k++) {
+        const x = k * 24 + (row % 2) * 12,
+          y = row * 8
+        fill(c, rand() > 0.5 ? '#2d19372c' : '#e4a6821b', x, y, 23, 7)
+        fill(c, '#37192628', x, y + 7, 24, 1)
+      }
+  }
+  const vertical = style === 0 || style === 4
+  for (let y = 0; y < 1536; y += 128) {
+    if (!vertical) {
+      fill(c, shadow, 0, y, 768, 8)
+      fill(c, trim, 0, y + 120, 768, 6)
+      fill(c, '#04021f55', 0, y + 126, 768, 2)
+    }
+    for (let x = 0; x < 768; x += 128) {
+      if (vertical) {
+        fill(c, shadow, x, y, 27, 128)
+        fill(c, trim, x + 3, y, 14, 128)
+        fill(c, wall, x + 7, y, 9, 128)
+      }
+      const w = [71, 74, 118, 91, 79, 87][style],
+        h = vertical ? 98 : 78
+      const px = x + (128 - w) / 2 + (vertical ? 10 : 0),
+        py = y + (128 - h) / 2
+      fill(c, '#15153342', px - 6, py - 5, w + 15, h + 21)
+      fill(c, shadow, px - 5, py - 5, w + 10, h + 12)
+      fill(c, '#1c213a', px - 2, py - 1, w + 5, h + 3)
+      fill(c, gradient(c, py, h, '#697998', '#33435e', '#1e2945'), px, py, w, h)
+      const lights = ['#ffb879', '#ff9760', '#ffda92', '#f9a274', '#ffd6a8', '#ffb581']
+      const lit = rand() < 0.39
+      if (lit) {
+        const color = lights[Math.floor(rand() * lights.length)]
+        const blind = rand() < 0.69 ? Math.floor(rand() * h * 0.68) : 0
+        for (const ctx of [c, glow]) {
+          fill(ctx, color, px, py + blind, w, h - blind)
+          fill(
+            ctx,
+            gradient(ctx, py + blind, h - blind, '#ffe89740', '#6b1e384f'),
+            px,
+            py + blind,
+            w,
+            h - blind,
+          )
+          if (rand() < 0.45) fill(ctx, '#32193562', px, py + h * 0.76, w * 0.27, h * 0.24)
+        }
+      } else {
+        fill(c, rand() > 0.5 ? '#dda89425' : '#90b9c516', px, py, w, h)
+      }
+      for (const ctx of [c, glow]) {
+        fill(ctx, '#212943', px + w / 2 - 2, py, 4, h)
+        if (style !== 2) fill(ctx, '#212943', px, py + h * 0.3, w, 3)
+        if (style === 0) fill(ctx, '#212943', px, py + h * 0.7, w, 4)
+      }
+      fill(c, trim, px - 5, py + h + 3, w + 10, 4)
+      fill(c, '#110f2755', px - 5, py + h + 7, w + 10, 4)
+    }
+  }
+  grit(c, rand, 22000)
+  return new T.MeshLambertMaterial({
+    map: texture(c),
+    emissiveMap: texture(glow),
+    emissive: 0xffebc8,
+    emissiveIntensity: 0.78,
+    vertexColors: true,
+  })
+}
+
+function roofSurface() {
+  const c = context(1024),
+    rand = randomStream(242)
+  fill(c, '#5c637b', 0, 0, 1024, 1024)
+  for (let x = 0; x < 1024; x += 128)
+    for (let y = 0; y < 1024; y += 128) {
+      fill(c, '#292d49', x, y, 128, 128)
+      fill(c, rand() < 0.5 ? '#626b80' : '#677084', x + 1, y + 1, 126, 126)
+      fill(c, '#9ba2a9', x + 1, y + 1, 126, 1)
+      fill(c, '#8895ac', x + 1, y + 2, 1, 126)
+      for (let j = 0; j < 24; j++)
+        fill(c, '#32395513', x + rand() * 118, y + rand() * 126, rand() * 9, rand() * 3)
+    }
+  grit(c, rand, 36000)
+  return new T.MeshLambertMaterial({ map: texture(c) })
+}
+
+function streetSurface() {
+  const c = context(1024)
+  fill(c, '#363e57', 0, 0, 1024, 1024)
+  fill(c, '#23283e', 96, 96, 832, 832)
+  for (let x = 100; x <= 892; x += 36)
+    for (let y = 100; y <= 892; y += 36) {
+      fill(c, '#707d94', x, y, 35, 35)
+      fill(c, '#8994a3', x, y, 35, 1)
+    }
+  c.translate(512, 512)
+  for (let i = 0; i < 4; i++) {
+    c.rotate(Math.PI / 2)
+    fill(c, '#c0bdbb', -414, -414, 828, 3)
+    fill(c, '#aeb6b7', -414, -414, 3, 828)
+    // Each edge of this block contains half a road.
+    for (let y = -394; y <= 350; y += 744) {
+      for (let x = -507; x < -431; x += 18) fill(c, '#c5c7ce', x, y, 10, 44)
+    }
+    fill(c, '#e8ba69', -510, -327, 3, 654)
+    fill(c, '#b7b7c7', -501, -339, 71, 4)
+    for (let y = -307; y < 320; y += 89) fill(c, '#a9aab9', -433, y, 3, 46)
+    const g = c.createLinearGradient(0, -425, 0, -295)
+    g.addColorStop(0, '#171a2c00')
+    g.addColorStop(1, '#171a2c45')
+    fill(c, g, -336, -415, 672, 96)
+  }
+  c.resetTransform()
+  grit(c, randomStream(33), 42000)
+  return new T.MeshLambertMaterial({ map: texture(c) })
+}
+
+function storefronts() {
+  const c = context(1024, 1024)
+  const brands = [
+    ['NIGHT OWL', '#416c79', '#8ce8d8'],
+    ['SUNBEAM', '#8e4150', '#ffc084'],
+    ['ORBIT', '#444674', '#ffa1bb'],
+    ['THE GROVE', '#23706a', '#ffdc9b'],
+  ]
+  const rand = randomStream(795)
+  brands.forEach(([name, fascia, light], i) => {
+    const y = i * 256
+    fill(c, '#27324c', 0, y, 1024, 256)
+    for (let k = 0; k < 8; k++) {
+      const x = k * 128
+      fill(c, gradient(c, y + 65, 160, '#464e65', light, '#855c58'), x + 7, y + 68, 114, 167)
+      for (let n = 0; n < 10; n++) {
+        const h = rand() * 52
+        fill(c, '#28314b6e', x + 7 + 10 * n, y + 226 - h, 9, h)
+      }
+      fill(c, '#29364c', x, y + 102, 128, 7)
+      fill(c, '#222639', x + 60, y + 63, 5, 172)
+    }
+    fill(c, fascia, 0, y + 6, 1024, 53)
+    fill(c, light, 0, y + 54, 1024, 3)
+    fill(c, '#252239', 307, y, 410, 64)
+    c.fillStyle = light
+    c.textAlign = 'center'
+    c.font = 'bold 46px sans-serif'
+    c.fillText(name, 512, y + 48)
+    for (let x = 0; x < 1024; x += 32) {
+      if (x > 290 && x < 701) continue
+      fill(c, light, x + 6, y + 24, 15, 10)
+    }
+  })
+  const map = texture(c)
+  return new T.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0xffe6c1, emissiveIntensity: 0.5 })
+}
+
+// Batch architectural faces by material. Vertex tint suggests cooler shadow at street level.
+function architecture(scene, { buildings, bridges }) {
+  const batches = new Map()
+  const walls = palettes.map((_, i) => facade(i))
+  const roof = roofSurface(),
+    street = streetSurface(),
+    shop = storefronts()
+  const stone = new T.MeshLambertMaterial({ color: 0x9498a9 })
+  const dark = new T.MeshLambertMaterial({ color: 0x414865 })
+  const gold = new T.MeshBasicMaterial({ color: 0xffaf6a })
+  function draw(geometry, material) {
+    if (!batches.has(material)) batches.set(material, [])
+    batches.get(material).push(geometry)
+  }
+  function beam(mat, x, y, z, w, h, d) {
+    draw(new T.BoxGeometry(w, h, d).translate(x, y, z), mat)
+  }
+  function plane(mat, x, y, z, w, h, u, v, yaw = null, offset = 0) {
+    const g = new T.PlaneGeometry(w, h)
+    const uv = g.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v + offset)
+    if (yaw === null) g.rotateX(-Math.PI / 2)
+    else {
+      g.setAttribute(
+        'color',
+        new T.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 0.49, 0.51, 0.68, 0.49, 0.51, 0.68], 3),
+      )
+      g.rotateY(yaw)
+    }
+    draw(g.translate(x, y, z), mat)
+  }
+  plane(street, 0, 0, 0, 240, 240, 8, 8)
+  for (const { x, z, w, d, h, style } of buildings) {
+    const mat = walls[style]
+    const v = Math.max(1, Math.round(h / 3)) / 12
+    plane(mat, x, h / 2, z + d / 2, w, h, w === 20 ? 1 : 0.5, v, 0)
+    plane(mat, x, h / 2, z - d / 2, w, h, w === 20 ? 1 : 0.5, v, Math.PI)
+    plane(mat, x + w / 2, h / 2, z, d, h, d === 20 ? 1 : 0.5, v, Math.PI / 2)
+    plane(mat, x - w / 2, h / 2, z, d, h, d === 20 ? 1 : 0.5, v, -Math.PI / 2)
+    if (d === 20 && w === 20) {
+      const sign = style % 2 ? -1 : 1
+      plane(shop, x, 1.68, z + sign * 10.024, 15.3, 3.32, 1, 0.25, sign === 1 ? 0 : Math.PI, (style % 4) / 4)
+      plane(
+        shop,
+        x - sign * 10.024,
+        1.68,
+        z,
+        15.3,
+        3.32,
+        1,
+        0.25,
+        (-sign * Math.PI) / 2,
+        ((style + 1) % 4) / 4,
+      )
+    }
+    plane(roof, x, h, z, w, d, w / 10, d / 10)
+    beam(dark, x, h - 0.39, z, w + 0.095, 0.23, d + 0.095)
+    beam(stone, x, h - 0.15, z, w + 0.18, 0.23, d + 0.18)
+    beam(dark, x, 0.2, z, w + 0.08, 0.4, d + 0.08)
+    for (const s of [-1, 1]) {
+      beam(stone, x, h, z + s * (d / 2 - 0.16), w, 0.064, 0.32)
+      beam(stone, x + s * (w / 2 - 0.16), h, z, 0.32, 0.064, d - 0.64)
+      if (x === 15 && z === -15) {
+        for (let i = 0; i < 3; i++) {
+          const offset = 5.52 + i * 0.54
+          beam(dark, x + offset * s, 22, -4.99, 0.49, 43, 0.055)
+          beam(gold, x + offset * s, 22, -4.94, 0.12, 41 - i * 5, 0.026)
+        }
+        beam(gold, x + s * 4.93, 42.83, -4.98, 9.9, 0.14, 0.02)
+      }
+    }
+  }
+  for (const { x, y, z } of bridges) {
+    beam(dark, x, y + 0.49, z, 10, 0.98, 6)
+    plane(roof, x, y + 1, z, 10, 6, 1, 0.6)
+    for (const s of [-1, 1]) {
+      beam(gold, x, y + 0.6, z + 3 * s, 10, 0.15, 0.04)
+      beam(stone, x, y + 0.12, z + 2.99 * s, 10, 0.2, 0.08)
+      beam(gold, x, y - 0.003, z + 1.6 * s, 10, 0.02, 0.13)
+    }
+  }
+  for (const [mat, geometries] of batches) {
+    const mesh = new T.Mesh(mergeGeometries(geometries), mat)
+    mesh.receiveShadow = true
+    mesh.castShadow = mat !== street && !mat.isMeshBasicMaterial
+    scene.add(mesh)
+    for (const geometry of geometries) geometry.dispose()
+  }
+}
+
+function installKit(scene, kit, modules) {
+  const contacts = []
+  for (const [name, instances] of Object.entries(modules)) {
+    const root = kit.getObjectByName(name)
+    // Blender roots are spread out for editing; bring each to the origin before instancing.
+    root.position.set(0, 0, 0)
+    if (name === 'Clock') root.scale.z = 0.19
+    root.updateMatrixWorld(true)
+    const size = new T.Box3().setFromObject(root).getSize(new T.Vector3())
+    if (name !== 'Clock') {
+      for (const { x, y, z } of instances) {
+        contacts.push(
+          new T.PlaneGeometry(size.x * 1.65, size.z * 1.65).rotateX(-Math.PI / 2).translate(x, y + 0.009, z),
+        )
+      }
+    }
+    const diffuse = [],
+      luminous = []
+    root.traverse((part) => {
+      if (!part.isMesh) return
+      const g = part.geometry.clone().applyMatrix4(part.matrixWorld)
+      const m = part.material,
+        lit = m.emissive.getHex() !== 0
+      const color = lit ? m.emissive : m.color
+      const values = new Float32Array(g.attributes.position.count * 3)
+      for (let j = 0; j < values.length; j += 3) color.toArray(values, j)
+      g.setAttribute('color', new T.BufferAttribute(values, 3))
+      if (g.attributes.uv) g.deleteAttribute('uv')
+      ;(lit ? luminous : diffuse).push(g)
+    })
+    for (const group of [diffuse, luminous]) {
+      if (!group.length) continue
+      const material =
+        group === diffuse
+          ? new T.MeshLambertMaterial({ vertexColors: true })
+          : new T.MeshBasicMaterial({ vertexColors: true })
+      const mesh = new T.InstancedMesh(mergeGeometries(group), material, instances.length)
+      instances.forEach(({ x, y, z, rotation }, i) =>
+        mesh.setMatrixAt(i, new T.Matrix4().makeRotationY(rotation).setPosition(x, y, z)),
+      )
+      mesh.castShadow = mesh.receiveShadow = group === diffuse
+      mesh.name = name
+      scene.add(mesh)
+      for (const g of group) g.dispose()
+    }
+  }
+  const c = context(64)
+  const fade = c.createRadialGradient(32, 32, 0, 32, 32, 32)
+  fade.addColorStop(0, '#100e26ee')
+  fade.addColorStop(0.61, '#17163170')
+  fade.addColorStop(1, '#17163100')
+  fill(c, fade, 0, 0, 64, 64)
+  const shade = new T.MeshBasicMaterial({ map: texture(c), transparent: true, depthWrite: false })
+  scene.add(new T.Mesh(mergeGeometries(contacts), shade))
+}
+
+// A small flock circles high above the rooftops. One dynamic buffer for all wings.
+function flock(scene) {
+  const geometry = new T.BufferGeometry()
+  const vertices = new T.BufferAttribute(new Float32Array(12 * 6 * 3), 3)
+  geometry.setAttribute('position', vertices)
+  const birds = new T.Mesh(geometry, new T.MeshBasicMaterial({ color: 0x322238, side: T.DoubleSide }))
+  birds.frustumCulled = false
+  scene.add(birds)
+  let time = 0
+  return (dt) => {
+    time += dt
+    for (let i = 0; i < 12; i++) {
+      const t = 0.17 * time - i * 0.091,
+        radius = 28 + Math.sin(i * 17) * 5
+      const a = Math.cos(t),
+        b = Math.sin(t)
+      const x = a * radius - 13,
+        z = b * radius - 12,
+        y = 49 + 2 * Math.cos(i) + 1.4 * Math.sin(t * 2)
+      const lift = 0.34 * Math.sin(time * 13 + i * 4)
+      for (let j = 0; j < 2; j++) {
+        const index = i * 6 + j * 3
+        vertices.setXYZ(index, x - 0.28 * b, y, z + 0.28 * a)
+        vertices.setXYZ(index + 1, x + 0.28 * b, y, z - 0.28 * a)
+        vertices.setXYZ(index + 2, x + (j - 0.5) * 1.52 * a, y + lift, z + (j - 0.5) * 1.52 * b)
+      }
+    }
+    vertices.needsUpdate = true
+  }
+}
+
+export async function createWorld(scene) {
+  const layout = cityLayout()
+  const kit = await new GLTFLoader().loadAsync(asset('models/city.glb'))
+  architecture(scene, layout)
+  installKit(scene, kit.scene, layout.modules)
+  return { boxes: layout.boxes, update: flock(scene) }
+}

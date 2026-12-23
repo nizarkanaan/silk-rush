@@ -1,0 +1,134 @@
+import { asset } from './assets.js'
+import { icon } from './icons.js'
+import { courses, readBest } from './courses.js'
+
+export const $ = (selector) => document.querySelector(selector)
+export function clock(n) {
+  const centis = Math.floor(n * 100)
+  const pad = (num) => String(num).padStart(2, '0')
+  return pad(Math.floor(centis / 6000)) + ':' + pad(Math.floor(centis / 100) % 60) + '.' + pad(centis % 100)
+}
+function button(id, graphic, label, primary = false) {
+  return `<button class="modeBtn ${primary ? 'primary' : ''}" data-action="${id}">${icon(graphic)}<span>${label}</span>${icon('arrow')}</button>`
+}
+const small = (id, graphic, label) =>
+  `<button class="link" data-action="${id}">${icon(graphic)}${label}</button>`
+const links = `<div class="links">${small('controls', 'keyboard', 'Controls')}<i></i>${small('settings', 'gear', 'Settings')}</div>`
+const back = small('back', 'back', 'Back')
+const home = button('home', 'home', 'Main menu')
+const restart = button('retry', 'reset', 'Restart')
+const controls = [
+  ['W A S D', 'Crawl or steer in air'],
+  ['Mouse or arrows', 'Look around'],
+  ['Shift', 'Hold to sprint'],
+  ['Space', 'Jump away or cancel zip'],
+  ['E', 'Attach nearby or detach'],
+  ['Left mouse', 'Hold to swing, release to fly'],
+  ['Right mouse', 'Zip to anchor or cancel'],
+  ['C', 'Switch camera'],
+  ['R', 'Return to safe point'],
+  ['Esc', 'Pause or resume'],
+  ['F', 'Toggle fullscreen'],
+]
+
+export function tools(options) {
+  const tool = (id, label, graphic) => {
+    const b = $('[data-action=' + id + ']')
+    b.title = label
+    b.setAttribute('aria-label', label)
+    b.innerHTML = icon(graphic)
+  }
+  tool('sound', options.sound ? 'Mute sound' : 'Enable sound', options.sound ? 'audio' : 'muted')
+  tool(
+    'full',
+    document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen',
+    document.fullscreenElement ? 'exit' : 'full',
+  )
+}
+
+export function show(page, run, options, previous) {
+  const screen = $('#screen')
+  const game = ['playing', 'countdown'].includes(page)
+  const backdrop =
+    ['pause', 'result'].includes(page) || (previous === 'pause' && ['settings', 'controls'].includes(page))
+  $('#art').hidden = game || backdrop
+  $('#hud').hidden = !game
+  $('#tools').hidden = game
+  screen.hidden = game
+  screen.className = backdrop ? 'overlay' : page === 'home' ? '' : 'shade'
+  if (game) {
+    screen.innerHTML = ''
+    $('#mode').innerHTML = run
+      ? `${icon('flag')}<span>${run.course.name}</span><b id="progress"></b>`
+      : icon('globe') + 'Open World'
+    $('#clock').hidden = !run
+    $('#marker').hidden = !run
+    return
+  }
+  const panel = (heading, html) => `<div class="panel"><h1>${heading}</h1>${html}</div>`
+  if (page === 'home')
+    screen.innerHTML = `<div class="mainMenu">
+    <img class="logo" src="${asset('silk-rush.svg')}" alt="Silk Rush">
+    ${button('explore', 'globe', 'Open World', true)}
+    ${button('races', 'cup', 'Races &amp; Challenges')}
+    ${links}</div>`
+  if (page === 'races')
+    screen.innerHTML = panel(
+      'Races &amp; Challenges',
+      `<div class="courses">${courses
+        .map((c, i) => {
+          const best = readBest(c)
+          return `<button class="course" data-action="race-${i}">
+      <strong>${c.name}</strong><b>${best ? icon('check') + clock(best) : c.type}</b>
+      <span>${c.description}</span>
+      <small>${c.gates.length} gates &nbsp; / &nbsp; Gold ${clock(c.gold)}</small>${icon('arrow')}</button>`
+        })
+        .join('')}</div>` + back,
+    )
+  if (page === 'settings')
+    screen.innerHTML = panel(
+      'Settings',
+      `
+    <div class="prefs">
+    <label for="sens">Look sensitivity <b id="sval">${options.sensitivity.toFixed(1)}×</b></label>
+    <input type="range" id="sens" min=".3" max="2.5" step=".1" value="${options.sensitivity}">
+    ${[
+      ['reduceTilt', 'Reduce camera tilt'],
+      ['sound', 'Sound effects'],
+      ['tips', 'Movement tips'],
+    ]
+      .map(
+        ([id, text]) =>
+          `<label>${text}<input type="checkbox" id="${id}" ${options[id] ? 'checked' : ''}></label>`,
+      )
+      .join('')}
+    </div>` + back,
+    )
+  if (page === 'controls')
+    screen.innerHTML = panel(
+      'Controls',
+      `<div class="controls">${controls
+        .map(([key, label]) => `<div><kbd>${key}</kbd>${label}</div>`)
+        .join('')}</div>
+    <p>Crawl into walls to climb and keep moving to wrap around edges. A gold reticle marks a reachable anchor. Aim high to swing. If mouse capture is blocked, use the arrow keys or middle-drag to look.</p>` +
+        back,
+    )
+  if (page === 'pause')
+    screen.innerHTML = panel(
+      'Paused',
+      `<div class="stack">
+    ${button('resume', 'play', 'Resume', true)}
+    ${run ? restart + button('races', 'flag', 'Change course') : button('reset', 'reset', 'Respawn')}
+    ${home}${links}</div>`,
+    )
+  if (page === 'result')
+    screen.innerHTML = panel(
+      run.time <= run.course.gold ? 'Gold finish!' : 'Course complete',
+      `
+    <h2>${run.course.name}</h2>
+    <div class="result">${clock(run.time)}</div>
+    <p>${run.newBest ? 'New personal best!' : 'Best ' + clock(run.best)} &nbsp; / &nbsp; Gold ${clock(run.course.gold)}</p>
+    <div class="stack">${button('retry', 'reset', 'Restart', true)}${button('races', 'flag', 'Change course')}${home}</div>`,
+    )
+  tools(options)
+}
