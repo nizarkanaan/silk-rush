@@ -5,7 +5,7 @@ import { Orbit } from '../src/camera.js'
 import { RADIUS, contains, support } from '../src/collision.js'
 import { Run } from '../src/courses.js'
 import { Crawler, STEP } from '../src/movement.js'
-import { createTide, tideCourse, waterLevel } from '../src/tide.js'
+import { createTide, tideCourse, classicTide, waterLevel } from '../src/tide.js'
 import { aimWeb } from '../src/web.js'
 import { cityLayout } from '../src/world.js'
 
@@ -25,7 +25,8 @@ test('water gives a short head start, floods the crossings, then overtakes the s
   assert.ok(waterLevel(4) > tideCourse.start.position.y)
   assert.ok(waterLevel(11) < tideCourse.gates[3].center.y)
   assert.ok(waterLevel(13) > tideCourse.gates[3].center.y)
-  assert.ok(waterLevel(20) > tideCourse.gates.at(-1).center.y)
+  assert.ok(waterLevel(26) < tideCourse.gates.at(-1).center.y)
+  assert.ok(waterLevel(33) > tideCourse.gates.at(-1).center.y)
 })
 
 test('drowning and leaving the city end the run without saving a time or advancing gates', () => {
@@ -66,8 +67,8 @@ test('the surface tracks the gameplay waterline, including retry and leaving sur
 
 for (const first of [false, true]) {
   for (const crossing of ['jump', 'zip']) {
-    test(`High Tide can be beaten by ${crossing} in ${first ? 'first' : 'third'} person`, () => {
-      const run = new Run(tideCourse, null)
+    test(`Classic High Tide can be beaten by ${crossing} in ${first ? 'first' : 'third'} person`, () => {
+      const run = new Run(classicTide, null)
       const spider = new Crawler(boxes)
       spider.reset(run.spawn)
       const orbit = new Orbit(spider, { sensitivity: 1 })
@@ -101,8 +102,8 @@ for (const first of [false, true]) {
       }
       move(5, climb)
       assert.ok(run.finished && !run.failed)
-      assert.equal(run.index, tideCourse.gates.length)
-      assert.ok(run.time < tideCourse.gold)
+      assert.equal(run.index, classicTide.gates.length)
+      assert.ok(run.time < classicTide.gold)
     })
   }
 }
@@ -122,3 +123,60 @@ test('the moth buys two seconds of safety without reducing the race time', () =>
   assert.equal(run.step(2, roof), 'error')
   assert.ok(run.failed)
 })
+
+// Drive across both skywalks and make the downhill running jump between
+// gates 11 and 12. Use normal reticle casts, including the final steep zip.
+for (const first of [false, true]) {
+  test(
+    'the 142 m escape is reachable without a moth, resets or collisions in ' +
+      (first ? 'first' : 'third') +
+      ' person',
+    () => {
+      const run = new Run(tideCourse, null)
+      const player = new Crawler(boxes)
+      player.reset(run.spawn)
+      const rig = new Orbit(player, { sensitivity: 1 })
+      rig.first = first
+      rig.reset(-0.06)
+      const climb = { x: 0, y: 1, sprint: true, attach: true }
+      function move(ms, input = climb) {
+        for (let i = 0; i < Math.round(ms / (1000 * STEP)) && !run.finished; i++) {
+          player.step(STEP, input)
+          if (player.arrived && rig.pitch > 0.36) rig.settlePitch = 0.12
+          run.step(STEP, player.p, player.arrived, player.outside)
+          rig.update(STEP)
+          assert.ok(!contains(boxes, player.p, RADIUS))
+          assert.ok(!contains(boxes, rig.camera.position, rig.camera.near))
+          assert.ok(!run.failed)
+        }
+      }
+      function turn(dx, dy) {
+        rig.turn(dx, dy)
+        move(350, { x: 0, y: 0 })
+      }
+      function zip(dx, dy, ms) {
+        turn(dx, dy)
+        const hit = aimWeb(boxes, rig.camera.position, rig.look, player.p)
+        assert.equal(player.fire('zip', hit), null)
+        move(ms)
+      }
+      move(7550)
+      assert.equal(run.index, 4)
+      zip(-641, -220, 2300)
+      assert.equal(run.index, 6)
+      zip(0, -78, 2750)
+      assert.equal(run.index, 9)
+      zip(-641, 0, 1290)
+      assert.equal(run.index, 11)
+      turn(641, 185)
+      move(390)
+      assert.ok(player.jump())
+      move(200, { ...climb, jump: true })
+      move(1180)
+      assert.equal(run.index, 12)
+      zip(0, -390, 2700)
+      assert.ok(run.finished && run.index === 14 && run.time < tideCourse.gold)
+      assert.ok(run.peak >= 142)
+    },
+  )
+}

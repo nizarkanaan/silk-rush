@@ -405,6 +405,6 @@ export class Crawler {
   }
 
   get outside() {
-    return !(Math.abs(this.p.x) < 209 && Math.abs(this.p.z) < 209 && this.p.y > -1.25 && this.p.y < 155)
+    return !(Math.abs(this.p.x) < 209 && Math.abs(this.p.z) < 209 && this.p.y > -1.25 && this.p.y < 210)
   }
 }

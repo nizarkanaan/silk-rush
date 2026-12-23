@@ -40,6 +40,8 @@ const enter = async (action) => {
   const s = await state()
   console.log(action, s.page, s.locked ? 'pointer lock' : 'fallback', s.aim)
 }
+const fullscreen = (expected) =>
+  page.waitForFunction((value) => !!document.fullscreenElement === value, expected, { timeout: 5000 })
 const sprint = async (on) => {
   for (const k of ['Shift', 'w']) await page.keyboard[on ? 'down' : 'up'](k)
 }
@@ -56,6 +58,9 @@ const zip = async (ms) => {
 
 async function explore() {
   await enter('explore')
+  await fullscreen(true)
+  await key('f')
+  await fullscreen(false)
   await wait(100)
   await shot('open')
   assert.ok(Array.isArray((await state()).aim))
@@ -240,6 +245,7 @@ async function explore() {
 
 async function tower() {
   await enter('race-2')
+  await fullscreen(true)
   assert.equal((await state()).combo, null)
   await key('m')
   assert.equal((await state()).page, 'countdown')
@@ -264,6 +270,12 @@ async function tower() {
   const ghost = (await state()).challenge
   assert.ok(ghost.ghost && ghost.ghostPosition[2] < -2)
   await shot('ghost')
+  await sprint(true)
+  await page.keyboard.down('e')
+  await wait(650)
+  await page.keyboard.up('e')
+  await sprint(false)
+  assert.match((await state()).message, /behind/)
   await key('Escape')
   await click('races')
 }
@@ -274,6 +286,7 @@ async function events() {
   assert.ok(await page.locator('[data-action=look-riptide]').isDisabled())
   await click('back')
   await enter('daily')
+  await fullscreen(true)
   assert.match((await state()).challenge.id, /^daily-/)
   await wait(500)
   await shot('daily')
@@ -284,6 +297,7 @@ async function events() {
   await click('home')
 
   await enter('tide')
+  await fullscreen(true)
   await wait(200)
   await shot('flood')
   await wait(7100)
@@ -303,8 +317,35 @@ async function events() {
   await page.keyboard.up('w')
   await look(-Math.PI / (2 * 0.00245), -220)
   await shot('crossing')
+  const cross = async (ms, n) => {
+    await page.keyboard.down('w')
+    await zip(ms)
+    await page.keyboard.up('w')
+    assert.equal((await state()).challenge.cleared, n)
+  }
+  await cross(2300, 6)
+  await look(0, -78)
+  await shot('crown')
+  await cross(1830, 8)
+  await shot('high-bridge')
   await page.keyboard.down('w')
-  await zip(3500)
+  await wait(920)
+  await page.keyboard.up('w')
+  await look(-641, 0)
+  await shot('high-turn')
+  await cross(1290, 11)
+  await look(641, 185)
+  await shot('beacon-gap')
+  await page.keyboard.down('w')
+  await wait(390)
+  await page.keyboard.down('Space')
+  await wait(200)
+  await page.keyboard.up('Space')
+  await wait(1180)
+  await page.keyboard.up('w')
+  await look(0, -390)
+  await shot('beacon')
+  await cross(2700, 14)
   await page.keyboard.up('e')
   await sprint(false)
   const escape = await state()
@@ -315,7 +356,7 @@ async function events() {
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
   await click('share')
   const link = new URL(await page.locator('#shareLink').inputValue())
-  assert.equal(link.searchParams.get('race'), 'tide')
+  assert.equal(link.searchParams.get('race'), 'tide-peak')
   await click('home')
   await click('looks')
   await click('look-riptide')
@@ -325,6 +366,7 @@ async function events() {
   assert.equal((await state()).page, 'invite')
   await shot('invite')
   await enter('accept')
+  await fullscreen(true)
   await wait(3400)
   const challenge = (await state()).challenge
   assert.ok(challenge.ghost && challenge.target === Math.floor(escape.challenge.time * 100 + 1e-7))
@@ -341,7 +383,11 @@ async function events() {
 
   // A dated link should stay playable even after the daily changes.
   await load('race=daily-2026-12-13&beat=1500')
+  await page.evaluate(() => {
+    document.documentElement.requestFullscreen = () => Promise.reject(new Error('Blocked'))
+  })
   await enter('accept')
+  assert.equal((await state()).fullscreen, false)
   await sprint(true)
   await wait(15000)
   await sprint(false)

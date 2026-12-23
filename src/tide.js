@@ -1,30 +1,52 @@
 import { Mesh, PlaneGeometry, ShaderMaterial } from 'three'
 import { route } from './courses.js'
 
-export const tideCourse = {
+// The original finish remains reachable through links shared on the short course.
+const ascent = [
+  [45, 0.3, -119],
+  [45, 5, -124.7, [0, 0, 1]],
+  [45, 36, -124.7, [0, 0, 1]],
+  [45, 44.3, -150],
+  [45, 44.3, -195],
+  [25.3, 55, -195, [1, 0, 0]],
+  [16.2, 82.3, -195],
+]
+
+export const classicTide = {
   id: 'tide',
-  name: 'High Tide',
+  name: 'High Tide Classic',
   type: 'Survival',
   description: 'Hold W + Shift + E to climb. At gate 4, jump or zip left.',
   gold: 13,
+  waterLevel: (t) => 0.04 + 0.04 * t + 5.15 * Math.max(0, t - 3.5),
+  ...route(4, ascent),
+}
+classicTide.gates[5].radius = 5.5
+
+export const tideCourse = {
+  ...classicTide,
+  id: 'tide-peak',
+  name: 'High Tide',
+  gold: 26,
   waterLevel,
   ...route(4, [
-    [45, 0.3, -119],
-    [45, 5, -124.7, [0, 0, 1]],
-    [45, 36, -124.7, [0, 0, 1]],
-    [45, 44.3, -150],
-    [45, 44.3, -195],
-    [25.3, 55, -195, [1, 0, 0]],
-    [16.2, 82.3, -195],
+    ...ascent,
+    [-4.7, 89, -195, [1, 0, 0]],
+    [-15, 96.3, -195],
+    [-45, 96.3, -195],
+    [-45, 104, -175.3, [0, 0, -1]],
+    [-45, 112.3, -165],
+    [-75, 108.3, -165],
+    [-94.7, 127, -165, [1, 0, 0]],
+    [-105, 142.3, -165],
   ]),
 }
-// The stepped crown gets narrower on every tier. Allow a slightly off-center approach.
-tideCourse.gates.at(-1).radius = 5.5
+tideCourse.gates[5].radius = 5.5
 
-// Shallow street flooding gives 3.5 s to start. The surge then overtakes
-// the skywalks after 12 s and reaches the crown after 19 s.
+// Keep the opening sprint familiar, then push the player across the high roofs.
 export function waterLevel(time) {
-  return 0.04 + 0.04 * time + 5.15 * Math.max(0, time - 3.5)
+  const initial = classicTide.waterLevel(Math.min(12, time))
+  return initial + 4 * Math.max(0, time - 12) + 3 * Math.max(0, time - 26)
 }
 
 export function createTide(scene) {
@@ -57,8 +79,13 @@ export function createTide(scene) {
         // Foam along the three skywalk towers and the twin spires.
         float z = clamp(round((p.y + 195.) / 30.), 0., 2.) * 30. - 195.;
         float base = max(abs(p.x - 45.), abs(p.y - z)) - 10.;
-        float twin = max(abs(abs(p.x) - 15.), abs(p.y + 195.)) - 10.;
-        float shore = min(max(base, point.y - 44.), max(twin, point.y - 64.));
+        float amber = max(abs(p.x - 15.), abs(p.y + 195.)) - 10.;
+        float high = max(abs(abs(p.x + 30.) - 15.), abs(p.y + 195.)) - 10.;
+        float shore = min(max(base, point.y - 44.), max(amber, point.y - 64.));
+        shore = min(shore, max(high, point.y - 96.));
+        float x = clamp(round((p.x + 105.) / 30.), 0., 2.) * 30. - 105.;
+        float height = x < -90. ? 142. : x < -60. ? 108. : 112.;
+        shore = min(shore, max(max(abs(p.x - x), abs(p.y + 165.)) - 10., point.y - height));
         float surf = 1. - smoothstep(.06, .42, shore + .12 * wave);
         float foam = max(surf, smoothstep(.78, .93, wave));
         sea = mix(sea, vec3(.66,1.,.95), foam * detail);

@@ -2,6 +2,7 @@ import { asset } from './assets.js'
 import { rooftopPigeons } from './pigeons.js'
 import { viaductLayout, viaductScene } from './viaduct.js'
 import { skyparkLayout, skyparkScene } from './skypark.js'
+import { beaconHeight, beaconRoof, beaconTrim } from './beacon.js'
 import { quayLayout, parkLayout, parkScene } from './districts.js'
 import { facadeFinish, paving } from './surfaces.js'
 import * as T from 'three'
@@ -76,7 +77,9 @@ export function cityLayout() {
     buildings.push({ x, z, w, d, h, style })
     solid(x, 0, z, w, h, d)
   }
-  function tower(x, z, w, d, h, style) {
+  function tower(x, z, w, d, defaultHeight, style) {
+    const peak = beaconHeight(x, z)
+    const h = peak ?? defaultHeight
     building(x, z, w, d, h, style)
     if (x === 15 && z === -15) {
       place('Beacon', 8.9, h, -21)
@@ -91,9 +94,13 @@ export function cityLayout() {
     const dx = w < 12 ? 0 : 6 * sx,
       dz = d < 12 ? 0 : 6 * sz
     const detail = rand()
+    // Draw the same rolls even for custom roofs so the rest of town stays put.
+    const chiller = !narrow && rand() < 0.83
+    const reservoir = !narrow && detail > 0.55 && rand() < 0.53
+    if (peak) return beaconRoof(x, h, z, solid, place)
     place(detail < 0.26 ? 'Reservoir' : detail < 0.62 ? 'Access' : 'Chiller', x + dx, h, z + dz)
-    if (!narrow && rand() < 0.83) place('Chiller', x - dx, h, z - dz)
-    if (!narrow && detail > 0.55 && rand() < 0.53) place('Reservoir', x + dx, h, z - dz)
+    if (chiller) place('Chiller', x - dx, h, z - dz)
+    if (reservoir) place('Reservoir', x + dx, h, z - dz)
   }
 
   for (let x = -105; x <= 105; x += 30) {
@@ -406,6 +413,7 @@ function architecture(scene, { buildings, bridges, ground }) {
       if (dock) beam(gold, x + s * (w / 2 - 0.22), 0.013, z, 0.25, 0.02, d)
     }
   }
+  beaconTrim({ draw, beam, dark, stone, gold })
   for (const { x, z, w, d, h, style } of buildings) {
     const mat = walls[style]
     const v = Math.max(1, Math.round(h / 3)) / 12

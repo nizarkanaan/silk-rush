@@ -4,7 +4,7 @@ Play a gold-striped jumping spider in a sunset city. Climb Chime Tower, race acr
 
 ## Play
 
-**[Play Silk Rush in your browser](https://nizarkanaan.github.io/silk-rush/)** · [Today's challenge](https://nizarkanaan.github.io/silk-rush/?race=daily) · [High Tide](https://nizarkanaan.github.io/silk-rush/?race=tide)
+**[Play Silk Rush in your browser](https://nizarkanaan.github.io/silk-rush/)** · [Today's challenge](https://nizarkanaan.github.io/silk-rush/?race=daily) · [High Tide](https://nizarkanaan.github.io/silk-rush/?race=tide-peak)
 
 **[Download Silk Rush.html](https://github.com/nizarkanaan/silk-rush/raw/refs/heads/main/dist/Silk%20Rush.html)** and open it in a desktop browser with WebGL 2. If you cloned the repository, open `dist/Silk Rush.html` directly. This single file contains the game, models, artwork and fonts. It works offline. If you have only the source files, build it with the commands below.
 
@@ -58,7 +58,9 @@ Chase **16 gold moths** across the five districts. Get close to catch one for 25
 | Esc | Pause, resume or go back |
 | F | Toggle fullscreen |
 
-Selecting a mode requests pointer lock. If the browser declines, **middle-drag** or use the **arrow keys** to look. Left and right clicks still operate both webs. Losing focus or mouse capture pauses play. Use Settings for look sensitivity, camera comfort, graphics, sound effects and movement tips.
+Starting a game or accepting a challenge requests fullscreen and mouse capture. If the browser blocks fullscreen, you can keep playing in the window or press **F** to try again. Resuming and retrying keep your current display mode.
+
+If the browser declines mouse capture, **middle-drag** or use the **arrow keys** to look. Left and right clicks still operate both webs. Losing focus or mouse capture pauses play. Use Settings for look sensitivity, camera comfort, graphics, sound effects and movement tips.
 
 ## Graphics
 
@@ -77,7 +79,7 @@ The island spans 420 × 420 game metres, including two waterfronts. Press **M** 
 | Downtown | Jump across the street and kick off the wall, or climb under a skybridge. |
 | Sunburst Bridge | Aim at the lower crossbar and release the zip early to swing over the bay. The bridge deck is 180 m long. |
 | Copper Quay | Use the cargo stacks to reach the crane cabin. Cross the 32 m high boom and drop onto the suspended load. |
-| Crown Heights | Follow the illuminated skywalks, then climb one of the twin crowns to its 86 m peak. |
+| Crown Heights | Cross the narrow skywalk 96 m above the street and climb the pink beacon to its 142 m roof. |
 | Lantern Park | Hold sprint and tap jump at each set of gold stripes to clear five gaps across six rising terraces. |
 
 ## Races & Challenges
@@ -90,12 +92,18 @@ Choose a route and wait for the three-second countdown. Pass the gold checkpoint
 | Skyline Sprint | Six rooftop crossings. Sprint and jump, holding E for the taller landings | 22 s |
 | Chime Tower | Hold W + Shift + E to climb the clock face through three gates and finish on the roof | 5 s |
 | Silk Switchback | Hold right mouse through each landing and release between targets. Only a completed zip into each target counts | 12 s |
-| High Tide | Outrun the flood through six gates and reach the amber crown | 13 s |
+| High Tide | Outrun the flood through 14 gates and reach the pink beacon | 26 s |
 | Daily challenge | A different race at midnight UTC. Seven routes reverse direction in week two | Varies |
 
-**High Tide** starts on a flooded street in Crown Heights. Hold **W + Shift + E** up the first wall and across the skywalks. Catch the gold moth to pause the flood for two seconds while the race clock keeps running. At gate 4, stop and look left. Aim up at the wall ring, hold right mouse to zip, and keep climbing to the summit. You can also sprint and jump across. If a checkpoint goes underwater, use **T** for a fresh start. Failed attempts show your peak height and survival time. Only an escape saves a race time.
+**High Tide** starts on a flooded street in Crown Heights. Hold **W + Shift + E** up the first wall and across the skywalks. Catch the gold moth to pause the flood for two seconds while the race clock keeps running.
 
-**Ghost racing** starts after recording a personal best. A mint spider replays that route on future attempts and fades when you overlap. Toggle it under Settings. If you set a best before this update, match or improve it to record a ghost. Replays sample motion at 15 Hz for runs up to five minutes. One shared replay slot holds the last daily record, and each date keeps its own time.
+- At **gate 4**, look left and hold right mouse to zip to the wall ring. Climb the amber crown, then zip to the teal towers and cross the narrow skywalk.
+- At **gate 9**, turn left and zip up to the 112 m roof. At **gate 11**, turn right and take a running jump to the lower roof. Aim high at the pink stripes and zip into the final climb.
+- The flood accelerates after 26 seconds of rising. If a checkpoint goes underwater, press **T** for a fresh start. Failed attempts show your peak height and survival time. Only an escape saves a race time.
+
+Older links with a target time or height still open the six-gate **High Tide Classic**. The two routes keep separate records and ghosts. Escaping either one unlocks Riptide.
+
+**Ghost racing** starts after recording a personal best. A mint spider replays that route on future attempts and fades when you overlap. Each gate shows how far ahead or behind you are once your best has recorded split times. Improve an older record to add splits. Toggle the ghost and splits together in Settings. Replays sample motion at 15 Hz for runs up to five minutes. One shared replay slot holds the last daily record, and each date keeps its own time.
 
 **Copy challenge link** on the results screen gives a friend the same course with your target time, or a height to beat after a flood loss. A dated link still opens that day's route after midnight. If the browser blocks clipboard access, copy the selected link manually. These are friendly targets encoded in the URL. Your ghost and saved records stay on your device.
 

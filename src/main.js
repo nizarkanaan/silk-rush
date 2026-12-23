@@ -7,7 +7,7 @@ import { beginSling, launchSling } from './slingshot.js'
 import { Combo } from './combo.js'
 import { courses, readBest, Run } from './courses.js'
 import { dailyCourse } from './daily.js'
-import { tideCourse } from './tide.js'
+import { tideCourse, classicTide } from './tide.js'
 import { Ghost } from './ghost.js'
 import { looks } from './looks.js'
 import { invitation, resultLink } from './share.js'
@@ -48,12 +48,13 @@ let stage,
   acc = 0
 let last = performance.now(),
   loading,
+  launching = false,
   locked = false,
   fallback = false
 const keys = new Set()
 const combo = new Combo()
 const invite = invitation(new URLSearchParams(location.search))
-options.escaped ||= !!readBest(tideCourse)
+options.escaped ||= !!readBest(tideCourse) || !!readBest(classicTide)
 options.raced ||= options.escaped || courses.some((c) => readBest(c))
 function availableLooks() {
   return looks.filter(
@@ -67,6 +68,7 @@ function availableLooks() {
 if (!availableLooks().some((look) => look.id === options.look)) options.look = 'gold'
 const active = () => page === 'countdown' || page === 'playing'
 const precision = () => run?.course.type === 'Precision'
+const survival = () => run?.course.type === 'Survival'
 let district = destinations[0]
 function menu() {
   show(page, run, options, back, {
@@ -108,7 +110,7 @@ document.addEventListener('pointerlockchange', () => {
   const was = locked
   locked = document.pointerLockElement === canvas
   if (locked) fallback = false
-  if (locked && !active()) document.exitPointerLock()
+  if (locked && !active() && !launching) document.exitPointerLock()
   if (!locked && was && active()) pause()
 })
 document.addEventListener('pointerlockerror', () => {
@@ -124,9 +126,9 @@ function closeMap() {
   if (back === 'pause') change('pause')
   else resume()
 }
-function resume() {
+function resume(needCapture = true) {
   change(remaining > 0 ? 'countdown' : 'playing')
-  capture()
+  if (needCapture) capture()
   last = performance.now()
 }
 
@@ -134,11 +136,11 @@ function reset() {
   p.reset(run?.spawn ?? district.pose)
   combo.reset()
   stage.moths.reset(p.p)
-  if (run?.course === tideCourse) stage.tideMoth.reset(p.p, run.time === 0)
+  if (survival()) stage.tideMoth.reset(p.p, run.time === 0)
   if (!run && district.pose === HOME) p.facing.applyAxisAngle(UP, 0.55)
   let pitch = run ? -0.11 : district.pitch
   if (precision()) pitch = run.index ? 0.995 : 0.57
-  if (run?.course.id === 'spire' || run?.course === tideCourse) pitch = -0.06
+  if (run?.course.id === 'spire' || survival()) pitch = -0.06
   rig.reset(pitch)
   refreshAim()
 }
@@ -158,7 +160,7 @@ function start(course, instant = false) {
       run.targetHeight = invite.height
     }
   }
-  resume()
+  resume(instant)
   if (course) playSound(instant ? 'go' : 'tick')
   draw(1 / 60)
 }
@@ -207,12 +209,21 @@ document.addEventListener('click', async (e) => {
   playSound('ui')
   if (id === 'full') return full()
   if (id === 'explore' || id.startsWith('race-') || ['tide', 'daily', 'accept'].includes(id)) {
+    // Both requests need the original click. Fullscreen consumes activation,
+    // so capture first, even when the city is still loading.
+    launching = true
+    capture()
+    if (!document.fullscreenElement) full()
     if (!rig) {
       button.disabled = true
       const label = button.querySelector('span')
       if (label) label.textContent = 'Loading city…'
       await loading
-      if (!rig || !button.isConnected) return
+    }
+    launching = false
+    if (!rig || !button.isConnected) {
+      if (document.pointerLockElement) document.exitPointerLock()
+      return
     }
     if (id === 'accept') return start(invite.course)
     if (id === 'daily') return start(dailyCourse())
@@ -350,7 +361,7 @@ document.addEventListener('keydown', (e) => {
     playSound(error ? 'error' : 'draw')
   }
   if (key === 'KeyR') {
-    if (run?.course === tideCourse && run.spawn.position.y <= run.water)
+    if (survival() && run.spawn.position.y <= run.water)
       return notify('Checkpoint flooded · T to restart', 1, true)
     reset()
     notify(run ? 'Checkpoint reset' : district.name, 0.75)
@@ -395,7 +406,7 @@ function step() {
   if (p.web?.perfect && !ready) playSound('ready')
   if (action === 'kick') playSound('jump')
   if (action === 'jump' || action === 'vault') playSound('bound')
-  if (p.outside && run?.course !== tideCourse) {
+  if (p.outside && !survival()) {
     const water = p.p.y < 0
     reset()
     notify(water ? 'Back on dry land' : 'City edge · Returned to safety')
@@ -405,7 +416,7 @@ function step() {
     const catches = stage.moths.step(STEP, p.p)
     for (let i = 0; i < catches; i++) combo.add('Moth caught')
     if (catches) playSound('moth')
-  } else if (run.course === tideCourse && stage.tideMoth.step(STEP, p.p) && !run.caughtAt) {
+  } else if (survival() && stage.tideMoth.step(STEP, p.p) && !run.caughtAt) {
     run.caughtAt = run.time
     playSound('moth')
     notify('Gold moth · Flood paused for 2s')
@@ -420,7 +431,7 @@ function step() {
         if (run.time === run.best) run.ghost.save()
         const previous = availableLooks()
         options.raced = true
-        if (run.course === tideCourse) options.escaped = true
+        if (survival()) options.escaped = true
         run.unlocked = availableLooks()
           .filter((l) => !previous.includes(l))
           .map((l) => l.name)
@@ -434,7 +445,14 @@ function step() {
       p.facing.copy(UP)
       rig.settlePitch = 0.995
     }
-    notify('Gate ' + run.index + ' cleared', 0.68)
+    const delta = run.ghost.checkpoint()
+    let detail = ' cleared'
+    if (options.ghost && delta !== null)
+      detail =
+        delta === 0
+          ? ' · Level with ghost'
+          : ' · ' + Math.abs(delta).toFixed(2) + 's ' + (delta < 0 ? 'ahead' : 'behind')
+    notify('Gate ' + run.index + detail, 0.8)
   } else if (precision() && p.arrived) notify('Missed target · R to retry', 1, true)
 }
 
@@ -478,6 +496,7 @@ window.render_game_to_text = () =>
     look: options.look,
     unlocked: availableLooks().map((l) => l.id),
     locked,
+    fullscreen: !!document.fullscreenElement,
     fallback,
     mode: run?.course.name ?? 'Open World',
     axes: 'Y up, X east, -Z north, metres. Origin at downtown crossroads.',

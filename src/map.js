@@ -32,7 +32,7 @@ export const destinations = [
   destination(
     'Crown Heights',
     'North',
-    'Cross the sky gardens and climb the twin crowns.',
+    'Cross the high skywalk and climb the 142 m beacon.',
     [42, 44.3, -142],
     [-0.596, 0, -0.804],
     0.18,
@@ -77,7 +77,7 @@ export function cityMap({ ground, buildings }, position) {
         <g fill="#2b2b49">${ground.map(rect).join('')}</g>
         <g fill="#666687" stroke="#8888a7" stroke-width=".65">${buildings.map(rect).join('')}</g>
         <path stroke="#de9362" fill="none" stroke-width="9" d="M-165 -90V90 M-165 0H-120 M157 28H192 M157 -28H192"/>
-        <path stroke="#dda063" stroke-width="4" d="M45 -195V-135 M-45 -165H45 M-15 -195H15"/>
+        <path stroke="#dda063" stroke-width="4" d="M45 -195V-135 M-45 -165H45 M-45 -195H15"/>
       </svg>
       ${pins}<i style="${at(position)}" title="You are here"></i>
       <div class="legend">Your position</div>

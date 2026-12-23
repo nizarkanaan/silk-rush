@@ -127,7 +127,18 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
       else if (run.index < 4 && !run.caughtAt) tip = 'Catch the gold moth to pause the flood'
       else if (run.index === 3) tip = 'Turn left at the far roof · Jump or zip across'
       else if (run.index === 4) tip = 'Cross to the amber tower · Hold <kbd>E</kbd> to climb'
-      else if (run.index === 5) tip = 'Hold <kbd>W + Shift + E</kbd> to the summit'
+      else if (run.index === 5)
+        tip =
+          run.course.gates.length === 6
+            ? 'Hold <kbd>W + Shift + E</kbd> to the summit'
+            : 'Climb to the crown · Release <kbd>E</kbd> at the top'
+      else if (run.index === 6) tip = 'Zip straight across to the teal tower'
+      else if (run.index < 9) tip = 'Cross the narrow bridge · Turn left at gate 9'
+      else if (run.index === 9) tip = 'Jump or zip left to the amber wall'
+      else if (run.index === 10) tip = 'Turn right at the roof · Aim for the lower landing'
+      else if (run.index === 11) tip = 'Sprint and jump to the lower roof'
+      else if (run.index === 12) tip = 'Aim high · Zip to the pink beacon'
+      else tip = 'Hold <kbd>W + Shift + E</kbd> to the summit'
     } else if (run.course.type === 'Precision')
       tip = 'Hold <kbd>Right mouse</kbd> until you reach the gold target'
     const point = g.center

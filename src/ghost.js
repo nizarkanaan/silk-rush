@@ -41,6 +41,7 @@ export class Ghost {
     this.key = 'silk-rush.ghost.v1.' + (this.id.startsWith('daily-') ? 'daily' : this.id)
     this.best = best
     this.frames = []
+    this.splits = []
     this.replay = null
     this.time = 0
     try {
@@ -53,6 +54,7 @@ export class Ghost {
       const frames = data.frames
       if (Array.isArray(frames) && frames.length === lastIndex(best) + 1 && frames.every(valid))
         this.replay = frames
+      if (this.replay && Array.isArray(data.splits)) this.previous = data.splits
     } catch {
       // The best time still works without its optional recording.
     }
@@ -70,13 +72,20 @@ export class Ghost {
     this.frames[lastIndex(time)] = sample(player)
   }
 
+  checkpoint() {
+    const best = this.previous?.[this.splits.length]
+    this.splits.push(this.time)
+    if (!Number.isFinite(best) || best <= 0 || best > this.best) return null
+    return Math.round((this.time - best) * 100) / 100
+  }
+
   save() {
     const { time, id, frames } = this
     if (!this.storage || !(time >= STEP && time <= LIMIT)) return false
     if (this.best && (time > this.best || (time === this.best && this.available))) return false
     for (const frame of frames) if (!valid(frame)) return false
     try {
-      this.storage.setItem(this.key, JSON.stringify({ id, time, frames }))
+      this.storage.setItem(this.key, JSON.stringify({ id, time, frames, splits: this.splits }))
       return true
     } catch {
       return false

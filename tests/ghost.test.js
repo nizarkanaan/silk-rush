@@ -125,3 +125,22 @@ test('the animated ghost shares geometry, leaves the player untouched and fades 
   draw(null, 0, p, STEP)
   assert.equal(clone.visible, false)
 })
+
+test('split feedback compares the same gates of the saved best without altering it', () => {
+  const storage = store()
+  const player = new Crawler([])
+  const first = new Ghost(course, null, storage)
+  for (let i = 0; i <= 120; i++) {
+    first.record(i * STEP, player)
+    if (i === 30 || i === 60 || i === 90) assert.equal(first.checkpoint(), null)
+  }
+  assert.ok(first.save())
+  const replay = new Ghost(course, 1, storage)
+  for (let i = 0; i <= 120; i++) {
+    replay.record(i * STEP, player)
+    if (i === 18) assert.equal(replay.checkpoint(), -0.1)
+    if (i === 60) assert.equal(replay.checkpoint(), 0)
+    if (i === 108) assert.equal(replay.checkpoint(), 0.15)
+  }
+  assert.equal(replay.save(), false)
+})
