@@ -29,8 +29,8 @@ function fly(m, phase, out) {
   out.y += 0.32 * Math.sin(phase * 3)
 }
 
-export function createMoths(scene, boxes) {
-  const moths = loops.map(([x, y, z, dx, dz, width]) => {
+export function createMoths(scene, boxes, paths = loops) {
+  const moths = paths.map(([x, y, z, dx, dz, width]) => {
     const axis = new T.Vector3(dx, 0, dz)
     const center = new T.Vector3(x, y, z)
     const side = new T.Vector3(-dz, 0, dx).setLength(width)
@@ -42,8 +42,15 @@ export function createMoths(scene, boxes) {
     ray = new T.Vector3()
   let clock = 0
 
-  function reset(position) {
+  function reset(position, restart = false) {
     previous.copy(position)
+    if (restart) {
+      clock = 0
+      for (const m of moths) {
+        m.phase = m.wait = 0
+        fly(m, 0, m.pos)
+      }
+    }
   }
   function step(dt, position) {
     clock += dt

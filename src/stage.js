@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { createSpider } from './spider.js'
 import { createMoths } from './moths.js'
+import { createTide } from './tide.js'
+import { createLooks } from './looks.js'
+import { createGhost } from './ghost.js'
 import { createWorld } from './world.js'
 import { horizon } from './horizon.js'
 import { RADIUS } from './collision.js'
@@ -117,6 +120,10 @@ export async function buildStage(canvas) {
   const skyline = horizon(scene)
   const [world, spider] = await Promise.all([createWorld(scene), createSpider()])
   const moths = createMoths(scene, world.boxes)
+  const tideMoth = createMoths(scene, world.boxes, [[45, 45, -162, 0, -4, 0.68]])
+  const drawTide = createTide(scene)
+  const drawGhost = createGhost(scene, spider.root)
+  const setLook = createLooks(spider.root)
   const breeze = createBreeze(scene)
   for (const mesh of scene.children)
     if (mesh.castShadow && mesh.material?.isMeshStandardMaterial && !mesh.isInstancedMesh)
@@ -170,6 +177,9 @@ export async function buildStage(canvas) {
     updateSurfaces(dt, p.p, effects)
     breeze(cam, dt, p.p, effects)
     moths.draw(!run)
+    tideMoth.draw(run?.water != null && (!run.caughtAt || run.time < run.caughtAt + 0.35))
+    drawTide(run?.water ?? null, run?.time ?? 0)
+    drawGhost(rig.options.ghost && run ? run.ghost : null, run?.time, p, dt)
     spider.root.visible = rig.showBody
     const contact = spider.animate(dt, p)
     shadow.visible = rig.showBody && !!contact
@@ -221,5 +231,5 @@ export async function buildStage(canvas) {
     else renderer.render(scene, cam)
   }
   const pause = (rig) => lighting.pause(rig.first ? 9 : Math.max(1, rig.distance))
-  return { boxes: world.boxes, map: world.map, moths, draw, resize, pause }
+  return { boxes: world.boxes, map: world.map, moths, tideMoth, draw, resize, pause, setLook }
 }

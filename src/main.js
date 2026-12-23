@@ -5,13 +5,26 @@ import { Orbit } from './camera.js'
 import { aimWeb } from './web.js'
 import { beginSling, launchSling } from './slingshot.js'
 import { Combo } from './combo.js'
-import { courses, Run } from './courses.js'
+import { courses, readBest, Run } from './courses.js'
+import { dailyCourse } from './daily.js'
+import { tideCourse } from './tide.js'
+import { Ghost } from './ghost.js'
+import { looks } from './looks.js'
+import { invitation, resultLink } from './share.js'
 import { $, show, tools } from './screens.js'
 import { coach, hud, notify, resetHints } from './hud.js'
 import { sound, unlock, wind } from './sound.js'
 import { destinations } from './map.js'
 
-const options = { sensitivity: 1, sound: true, reduceTilt: false, tips: true, effects: true }
+const options = {
+  sensitivity: 1,
+  sound: true,
+  reduceTilt: false,
+  tips: true,
+  effects: true,
+  ghost: true,
+  look: 'gold',
+}
 const prefsKey = 'silk-rush.options.v1'
 try {
   Object.assign(options, JSON.parse(localStorage.getItem(prefsKey)))
@@ -39,11 +52,33 @@ let last = performance.now(),
   fallback = false
 const keys = new Set()
 const combo = new Combo()
+const invite = invitation(new URLSearchParams(location.search))
+options.escaped ||= !!readBest(tideCourse)
+options.raced ||= options.escaped || courses.some((c) => readBest(c))
+function availableLooks() {
+  return looks.filter(
+    ({ id }) =>
+      id === 'gold' ||
+      (id === 'bloom' && options.raced) ||
+      (id === 'volt' && combo.best >= 1000) ||
+      (id === 'riptide' && options.escaped),
+  )
+}
+if (!availableLooks().some((look) => look.id === options.look)) options.look = 'gold'
 const active = () => page === 'countdown' || page === 'playing'
 const precision = () => run?.course.type === 'Precision'
 let district = destinations[0]
+function menu() {
+  show(page, run, options, back, {
+    map: stage?.map,
+    position: p?.p,
+    combo,
+    available: availableLooks(),
+    invite,
+  })
+}
 function change(name) {
-  if (name === 'settings' || name === 'controls' || name === 'races' || name === 'map') back = page
+  if (['settings', 'controls', 'looks', 'races', 'map'].includes(name)) back = page
   if (name === 'home') run = null
   page = name
   if (!active()) {
@@ -53,9 +88,9 @@ function change(name) {
     keys.clear()
     if (document.pointerLockElement) document.exitPointerLock()
   }
-  show(name, run, options, back, stage?.map, p?.p, combo)
+  menu()
 }
-change('home')
+change(invite ? 'invite' : 'home')
 
 function capture() {
   if (document.pointerLockElement) return
@@ -99,27 +134,38 @@ function reset() {
   p.reset(run?.spawn ?? district.pose)
   combo.reset()
   stage.moths.reset(p.p)
+  if (run?.course === tideCourse) stage.tideMoth.reset(p.p, run.time === 0)
   if (!run && district.pose === HOME) p.facing.applyAxisAngle(UP, 0.55)
   let pitch = run ? -0.11 : district.pitch
   if (precision()) pitch = run.index ? 0.995 : 0.57
-  if (run?.course.id === 'spire') pitch = -0.06
+  if (run?.course.id === 'spire' || run?.course === tideCourse) pitch = -0.06
   rig.reset(pitch)
   refreshAim()
 }
-function start(course) {
+function start(course, instant = false) {
   combo.moths = 0
   district = destinations[0]
   run = course ? new Run(course) : null
-  remaining = course ? 3 : 0
+  remaining = course && !instant ? 3 : 0
+  acc = 0
   resetHints()
   reset()
+  if (run) {
+    run.ghost = new Ghost(course, run.best)
+    run.ghost.record(0, p)
+    if (course.id === invite?.course.id) {
+      run.target = invite.beat
+      run.targetHeight = invite.height
+    }
+  }
   resume()
-  if (course) playSound('tick')
+  if (course) playSound(instant ? 'go' : 'tick')
   draw(1 / 60)
 }
 
 async function init() {
   stage = await buildStage(canvas)
+  stage.setLook(options.look)
   p = new Crawler(stage.boxes)
   rig = new Orbit(p, options)
   stage.resize(rig.camera)
@@ -160,7 +206,7 @@ document.addEventListener('click', async (e) => {
   }
   playSound('ui')
   if (id === 'full') return full()
-  if (id === 'explore' || id.startsWith('race-')) {
+  if (id === 'explore' || id.startsWith('race-') || ['tide', 'daily', 'accept'].includes(id)) {
     if (!rig) {
       button.disabled = true
       const label = button.querySelector('span')
@@ -168,9 +214,32 @@ document.addEventListener('click', async (e) => {
       await loading
       if (!rig || !button.isConnected) return
     }
-    start(id === 'explore' ? null : courses[Number(id.slice(5))])
+    if (id === 'accept') return start(invite.course)
+    if (id === 'daily') return start(dailyCourse())
+    if (id === 'tide') return start(tideCourse)
+    return start(id === 'explore' ? null : courses[Number(id.slice(5))])
   }
-  if (['home', 'races', 'settings', 'controls'].includes(id)) change(id)
+  if (['home', 'races', 'settings', 'controls', 'looks'].includes(id)) change(id)
+  if (id.startsWith('look-') && availableLooks().some((l) => l.id === id.slice(5))) {
+    options.look = id.slice(5)
+    stage?.setLook(options.look)
+    save()
+    menu()
+    $('[data-action=' + id + ']').focus()
+  }
+  if (id === 'share') {
+    const link = resultLink(run)
+    try {
+      await navigator.clipboard.writeText(link)
+      button.querySelector('span').textContent = 'Link copied!'
+    } catch {
+      const field = $('#shareLink')
+      if (!field) return
+      field.hidden = false
+      field.value = link
+      field.select()
+    }
+  }
   if (id === 'map' && !run) change('map')
   if (id === 'close-map') closeMap()
   if (id.startsWith('travel-') && page === 'map') {
@@ -186,7 +255,7 @@ document.addEventListener('click', async (e) => {
     reset()
     resume()
   }
-  if (id === 'retry') start(run.course)
+  if (id === 'retry') start(run.course, true)
 })
 document.addEventListener('input', (e) => {
   const el = e.target
@@ -248,6 +317,16 @@ document.addEventListener('keyup', (e) => {
 document.addEventListener('keydown', (e) => {
   const key = e.code
   if (e.repeat) return
+  if (
+    key === 'KeyT' &&
+    !e.metaKey &&
+    !e.ctrlKey &&
+    run &&
+    (active() || page === 'result' || page === 'pause')
+  ) {
+    e.preventDefault()
+    return start(run.course, true)
+  }
   if (key === 'KeyF') full()
   if (page === 'map' && (key === 'Escape' || key === 'KeyM')) return closeMap()
   if (key === 'KeyM' && !run && (page === 'playing' || page === 'pause')) return change('map')
@@ -271,6 +350,8 @@ document.addEventListener('keydown', (e) => {
     playSound(error ? 'error' : 'draw')
   }
   if (key === 'KeyR') {
+    if (run?.course === tideCourse && run.spawn.position.y <= run.water)
+      return notify('Checkpoint flooded · T to restart', 1, true)
     reset()
     notify(run ? 'Checkpoint reset' : district.name, 0.75)
   }
@@ -314,7 +395,7 @@ function step() {
   if (p.web?.perfect && !ready) playSound('ready')
   if (action === 'kick') playSound('jump')
   if (action === 'jump' || action === 'vault') playSound('bound')
-  if (p.outside) {
+  if (p.outside && run?.course !== tideCourse) {
     const water = p.p.y < 0
     reset()
     notify(water ? 'Back on dry land' : 'City edge · Returned to safety')
@@ -324,12 +405,30 @@ function step() {
     const catches = stage.moths.step(STEP, p.p)
     for (let i = 0; i < catches; i++) combo.add('Moth caught')
     if (catches) playSound('moth')
+  } else if (run.course === tideCourse && stage.tideMoth.step(STEP, p.p) && !run.caughtAt) {
+    run.caughtAt = run.time
+    playSound('moth')
+    notify('Gold moth · Flood paused for 2s')
   }
   if (p.arrived && !precision() && rig.pitch > 0.36) rig.settlePitch = 0.12
-  const event = run?.step(STEP, p.p, p.arrived)
+  const event = run?.step(STEP, p.p, p.arrived, p.outside)
+  if (run) run.ghost.record(run.time, p)
   if (event) {
     playSound(event)
-    if (event === 'finish') return change('result')
+    if (run.finished) {
+      if (!run.failed) {
+        if (run.time === run.best) run.ghost.save()
+        const previous = availableLooks()
+        options.raced = true
+        if (run.course === tideCourse) options.escaped = true
+        run.unlocked = availableLooks()
+          .filter((l) => !previous.includes(l))
+          .map((l) => l.name)
+        save()
+      }
+      stage.draw(p, rig, run, 0)
+      return change('result')
+    }
     if (precision()) {
       p.forward.copy(UP)
       p.facing.copy(UP)
@@ -376,6 +475,8 @@ window.render_game_to_text = () =>
   JSON.stringify({
     ready: !!rig,
     page,
+    look: options.look,
+    unlocked: availableLooks().map((l) => l.id),
     locked,
     fallback,
     mode: run?.course.name ?? 'Open World',
@@ -416,6 +517,14 @@ window.render_game_to_text = () =>
           }
         : null,
     challenge: run && {
+      id: run.course.id,
+      water: run.water,
+      caughtAt: run.caughtAt,
+      peak: run.peak,
+      failed: run.failed,
+      ghost: options.ghost && run.ghost.available,
+      ghostPosition: options.ghost ? coords(run.ghost.at(run.time)?.p) : null,
+      target: run.target,
       next: coords(run.course.gates[run.index]?.center),
       gates: run.course.gates.length,
       cleared: run.index,

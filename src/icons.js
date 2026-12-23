@@ -1,4 +1,9 @@
 const icons = {
+  tide: '<path d="M2 8q2.5 2.5 5 0t5 0 5 0 5 0M2 13q2.5 2.5 5 0t5 0 5 0 5 0M2 18q2.5 2.5 5 0t5 0 5 0 5 0"/>',
+  day: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v5m8-5v5M3 10h18m-13 5 3 3 5-5"/>',
+  silk: '<ellipse cx="12" cy="14" rx="4" ry="5"/><circle cx="12" cy="7" r="2.5"/><path d="M9 10 6 6V2m9 8 3-4V2M8 12 4 10 2 6m14 6 4-2 2-4M8 14l-4 1-2 4m14-5 4 1 2 4M9 17l-3 2v3m9-5 3 2v3"/>',
+  share: '<path d="M8 8H5v13h14V8h-3M12 15V2m-4 4 4-4 4 4"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
   globe: '<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/>',
   cup: '<path d="M6 3h12v5c0 5-3 8-6 8s-6-3-6-8zM6 5H2c0 4 1 7 5 7m11-7h4c0 4-1 7-5 7m-5 4v5m-5 0h10"/>',
   audio: '<path d="M3 9h4l5-5v16l-5-5H3zm13-.8q3 3.8 0 7.6M19 5q6 7 0 14"/>',

@@ -7,7 +7,7 @@ const tower = [0, 0, 1]
 const east = [1, 0, 0]
 const west = [-1, 0, 0]
 
-function route(radius, points) {
+export function route(radius, points) {
   const poses = points.map(([x, y, z, normal = floor]) => ({
     position: new Vector3(x, y, z),
     up: new Vector3(...normal),
@@ -115,6 +115,9 @@ export class Run {
     this.index = 0
     this.time = 0
     this.finished = false
+    this.failed = false
+    this.water = course.waterLevel?.(0) ?? null
+    this.peak = course.start.position.y
     this.best = readBest(course, storage)
     this.newBest = false
   }
@@ -123,9 +126,20 @@ export class Run {
     return this.course.gates[this.index - 1]?.respawn ?? this.course.start
   }
 
-  step(dt, position, zipArrived = false) {
+  step(dt, position, zipArrived = false, outside = false) {
     if (this.finished || !Number.isFinite(dt) || dt <= 0) return null
     this.time += dt
+    if (this.water !== null) {
+      // Catching the moth holds the flood in place. The race clock keeps going.
+      const surge = this.caughtAt ? Math.max(this.caughtAt, this.time - 2) : this.time
+      this.water = this.course.waterLevel(surge)
+      this.peak = Math.max(this.peak, position.y)
+      if (outside || position.y <= this.water) {
+        this.failed = this.finished = true
+        this.reason = outside ? 'Out of bounds' : 'Swept away'
+        return 'error'
+      }
+    }
     if (this.course.type === 'Precision' && !zipArrived) return null
     const gate = this.course.gates[this.index]
     const inside = gate.center.distanceToSquared(position) <= gate.radius ** 2

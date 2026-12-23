@@ -71,12 +71,12 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
         : 'Draw · ' + Math.floor(charge * 100) + '%'
   streak.hidden = !!run || !combo.time
   if (!streak.hidden) {
-    const result = combo.score + combo.label
+    const result = combo.score + combo.label + combo.unlocked
     if (streak.dataset.score !== result) {
       streak.dataset.score = result
       streak.querySelector('strong').textContent = '×' + combo.multiplier
       streak.querySelector('b').textContent = combo.score.toLocaleString() + ' pts'
-      streak.querySelector('small').textContent = combo.label
+      streak.querySelector('small').textContent = combo.label + (combo.unlocked ? ' · Volt unlocked!' : '')
     }
     streak.querySelector('i').style.transform = 'scaleX(' + combo.time / LINK_TIME + ')'
   }
@@ -98,11 +98,37 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
   meter.style.transform = 'scaleX(' + Math.min(1, travel / MAX_RUN) + ')'
   let tip = ''
   if (run) {
+    marker.hidden = remaining > 0
     const g = run.course.gates[run.index]
     $('#progress').textContent = run.index + ' / ' + run.course.gates.length
-    timer.innerHTML = icon('timer') + clock(run.time)
+    const flood = run.water !== null
+    const clearance = p.p.y - run.water
+    const target = run.target
+      ? 'Beat ' + clock(run.target / 100)
+      : run.targetHeight
+        ? 'Beat ' + run.targetHeight + ' m'
+        : rig.options.ghost && run.ghost.available
+          ? 'Ghost ' + clock(run.best)
+          : ''
+    timer.innerHTML =
+      (flood
+        ? '<small class="' +
+          (clearance < 3 && run.time > 3 ? 'danger' : '') +
+          '">Water ' +
+          Math.max(0, clearance).toFixed(1) +
+          ' m below</small>'
+        : '') +
+      (target ? '<small>' + target + '</small>' : '') +
+      icon('timer') +
+      clock(run.time)
     if (remaining > 0) tip = run.course.description
-    else if (run.course.type === 'Precision')
+    else if (flood && rig.options.tips) {
+      if (run.index < 2) tip = 'Outrun the flood · Hold <kbd>W + Shift + E</kbd> to climb'
+      else if (run.index < 4 && !run.caughtAt) tip = 'Catch the gold moth to pause the flood'
+      else if (run.index === 3) tip = 'Turn left at the far roof · Jump or zip across'
+      else if (run.index === 4) tip = 'Cross to the amber tower · Hold <kbd>E</kbd> to climb'
+      else if (run.index === 5) tip = 'Hold <kbd>W + Shift + E</kbd> to the summit'
+    } else if (run.course.type === 'Precision')
       tip = 'Hold <kbd>Right mouse</kbd> until you reach the gold target'
     const point = g.center
       .clone()

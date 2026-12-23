@@ -1,11 +1,13 @@
 import { asset } from './assets.js'
 import { icon } from './icons.js'
 import { courses, readBest } from './courses.js'
+import { dailyCourse } from './daily.js'
+import { looks, lookBadge } from './looks.js'
 import { cityMap } from './map.js'
 
 export const $ = (selector) => document.querySelector(selector)
 export function clock(n) {
-  const centis = Math.floor(n * 100)
+  const centis = Math.floor(n * 100 + 1e-7)
   const pad = (num) => String(num).padStart(2, '0')
   return pad(Math.floor(centis / 6000)) + ':' + pad(Math.floor(centis / 100) % 60) + '.' + pad(centis % 100)
 }
@@ -15,6 +17,13 @@ function button(id, graphic, label, primary = false) {
 const small = (id, graphic, label) =>
   `<button class="link" data-action="${id}">${icon(graphic)}${label}</button>`
 const links = `<div class="links">${small('controls', 'keyboard', 'Controls')}<i></i>${small('settings', 'gear', 'Settings')}</div>`
+const dayLabel = (c) => (c.day ? 'Daily · ' + c.day : c.type)
+function dailyButton() {
+  const daily = dailyCourse()
+  const best = readBest(daily)
+  return `<button class="today" data-action="daily">${icon('day')}<span><small>Daily challenge</small>${daily.name}</span>
+    <b>${best ? icon('check') + clock(best) : 'Play' + icon('arrow')}</b></button>`
+}
 const back = small('back', 'back', 'Back')
 const home = button('home', 'home', 'Main menu')
 const restart = button('retry', 'reset', 'Restart')
@@ -31,7 +40,8 @@ const controls = [
   ['X or Ctrl', 'Hold in free fall to dive'],
   ['C', 'Switch camera'],
   ['M', 'Open World map and quick travel'],
-  ['R', 'Return to safe point'],
+  ['R', 'Return to a safe point'],
+  ['T', 'Instant retry in a timed event'],
   ['Esc', 'Pause or resume'],
   ['F', 'Toggle fullscreen'],
 ]
@@ -51,7 +61,7 @@ export function tools(options) {
   )
 }
 
-export function show(page, run, options, previous, map, position, combo) {
+export function show(page, run, options, previous, { map, position, combo, available, invite }) {
   const screen = $('#screen')
   const game = ['playing', 'countdown'].includes(page)
   const backdrop =
@@ -66,7 +76,7 @@ export function show(page, run, options, previous, map, position, combo) {
   if (game) {
     screen.innerHTML = ''
     $('#mode').innerHTML = run
-      ? `${icon('flag')}<span>${run.course.name}</span><b id="progress"></b>`
+      ? `${icon('flag')}<span>${run.course.day ? 'Daily · ' : ''}${run.course.name}</span><b id="progress"></b>`
       : icon('globe') + 'Open World <b>M · Map</b><b id="caught" hidden></b>'
     $('#clock').hidden = !run
     $('#marker').hidden = !run
@@ -79,7 +89,32 @@ export function show(page, run, options, previous, map, position, combo) {
     <img class="logo" src="${asset('silk-rush.svg')}" alt="Silk Rush">
     ${button('explore', 'globe', 'Open World', true)}
     ${button('races', 'cup', 'Races &amp; Challenges')}
-    ${links}</div>`
+    ${button('tide', 'tide', 'High Tide')}
+    ${dailyButton()}
+    <div class="links">${small('controls', 'keyboard', 'Controls')}<i></i>${small('looks', 'silk', 'Spider')}<i></i>${small('settings', 'gear', 'Settings')}</div></div>`
+  if (page === 'invite') {
+    const { course, beat, height } = invite
+    screen.innerHTML = panel(
+      course.name,
+      `<h2>${dayLabel(course)}</h2>
+      ${beat ? '<p class="target">Time to beat</p><div class="result">' + clock(beat / 100) + '</div>' : height ? '<h2>Can you climb past ' + height + ' m?</h2>' : ''}
+      <p>${course.description}</p>
+      <div class="stack">${button('accept', 'play', 'Take challenge', true)}${home}</div>`,
+    )
+  }
+  if (page === 'looks')
+    screen.innerHTML = panel(
+      'Your spider',
+      `<div class="looks">${looks
+        .map((l) => {
+          const open = available.includes(l)
+          const selected = l.id === options.look
+          return `<button class="look" data-action="look-${l.id}" style="--accent:${l.colors[1]}" aria-pressed="${selected}" ${open ? '' : 'disabled'}>
+        ${lookBadge(l)}<strong>${l.name}</strong><small>${open ? (selected ? icon('check') + ' Equipped' : 'Equip') : icon('lock') + l.goal}</small>
+      </button>`
+        })
+        .join('')}</div><p>Colors only. Every spider moves at the same speed.</p>${back}`,
+    )
   if (page === 'races')
     screen.innerHTML = panel(
       'Races &amp; Challenges',
@@ -91,7 +126,10 @@ export function show(page, run, options, previous, map, position, combo) {
       <span>${c.description}</span>
       <small>${c.gates.length} gates &nbsp; / &nbsp; Gold ${clock(c.gold)}</small>${icon('arrow')}</button>`
         })
-        .join('')}</div>` + back,
+        .join(
+          '',
+        )}</div><div class="eventLinks">${small('daily', 'day', 'Daily challenge')}${small('tide', 'tide', 'High Tide')}</div>` +
+        back,
     )
   if (page === 'settings')
     screen.innerHTML = panel(
@@ -101,6 +139,7 @@ export function show(page, run, options, previous, map, position, combo) {
     <label for="sens">Look sensitivity <b id="sval">${options.sensitivity.toFixed(1)}×</b></label>
     <input type="range" id="sens" min=".3" max="2.5" step=".1" value="${options.sensitivity}">
     ${[
+      ['ghost', 'Show personal best ghost'],
       ['reduceTilt', 'Reduce camera tilt'],
       ['effects', 'Enhanced graphics'],
       ['sound', 'Sound effects'],
@@ -131,14 +170,38 @@ export function show(page, run, options, previous, map, position, combo) {
     ${run ? restart + button('races', 'flag', 'Change course') : button('map', 'globe', 'City map') + button('reset', 'reset', 'Respawn')}
     ${home}${links}</div>`,
     )
-  if (page === 'result')
+  if (page === 'result') {
+    const tide = run.water !== null
+    const title = run.failed
+      ? run.reason
+      : tide
+        ? 'Escaped!'
+        : run.time <= run.course.gold
+          ? 'Gold finish!'
+          : 'Course complete'
+    let verdict = ''
+    if (run.target && !run.failed)
+      verdict =
+        Math.floor(run.time * 100 + 1e-7) < run.target
+          ? 'Target beaten!'
+          : 'Target ' + clock(run.target / 100)
+    if (run.targetHeight)
+      verdict =
+        Math.floor(run.peak) > run.targetHeight ? 'Height beaten!' : 'Target ' + run.targetHeight + ' m'
     screen.innerHTML = panel(
-      run.time <= run.course.gold ? 'Gold finish!' : 'Course complete',
+      title,
       `
-    <h2>${run.course.name}</h2>
+    <h2>${run.course.name}${run.course.day ? ' · ' + run.course.day : ''}</h2>
     <div class="result">${clock(run.time)}</div>
-    <p>${run.newBest ? 'New personal best!' : 'Best ' + clock(run.best)} &nbsp; / &nbsp; Gold ${clock(run.course.gold)}</p>
-    <div class="stack">${button('retry', 'reset', 'Restart', true)}${button('races', 'flag', 'Change course')}${home}</div>`,
+    <p>${tide ? 'Peak ' + Math.floor(run.peak) + ' m &nbsp; / &nbsp; ' : ''}
+      ${run.failed ? 'Gate ' + run.index + ' of ' + run.course.gates.length : (run.newBest ? 'New personal best!' : 'Best ' + clock(run.best)) + ' &nbsp; / &nbsp; Gold ' + clock(run.course.gold)}
+      ${verdict ? '<br>' + verdict : ''}
+      ${run.unlocked?.length ? '<br><strong class="unlock">Unlocked · ' + run.unlocked.join(' + ') + '</strong>' : ''}
+    </p>
+    <div class="stack">${button('retry', 'reset', 'Retry · T', true)}${button('share', 'share', 'Copy challenge link')}
+      <input id="shareLink" aria-label="Copy this challenge link" hidden readonly>
+      <div class="eventLinks">${small('races', 'flag', 'Change course')}${small('home', 'home', 'Main menu')}</div></div>`,
     )
+  }
   tools(options)
 }

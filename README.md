@@ -4,6 +4,8 @@ Play a gold-striped jumping spider in a sunset city. Climb Chime Tower, race acr
 
 ## Play
 
+**[Play Silk Rush in your browser](https://nizarkanaan.github.io/silk-rush/)** · [Today's challenge](https://nizarkanaan.github.io/silk-rush/?race=daily) · [High Tide](https://nizarkanaan.github.io/silk-rush/?race=tide)
+
 **[Download Silk Rush.html](https://github.com/nizarkanaan/silk-rush/raw/refs/heads/main/dist/Silk%20Rush.html)** and open it in a desktop browser with WebGL 2. If you cloned the repository, open `dist/Silk Rush.html` directly. This single file contains the game, models, artwork and fonts. It works offline. If you have only the source files, build it with the commands below.
 
 Select **Open World** for untimed practice. From the starting roof, sprint forward with **W + Shift**, jump near the edge, then tap **Space** again as you reach the building across the street. You'll kick up and away while keeping your aim level.
@@ -52,6 +54,7 @@ Chase **16 gold moths** across the five districts. Get close to catch one for 25
 | C | Switch between first and third person |
 | M | Open or close the city map in Open World |
 | R | Return to the selected district's starting roof or the last cleared checkpoint |
+| T | Retry a timed event instantly, including from pause or results |
 | Esc | Pause, resume or go back |
 | F | Toggle fullscreen |
 
@@ -79,7 +82,7 @@ The island spans 420 × 420 game metres, including two waterfronts. Press **M** 
 
 ## Races & Challenges
 
-Choose a route and wait for the three-second countdown. Pass the gold checkpoints in order. The pale ring previews the following checkpoint. An edge arrow points toward a target outside the view. Gold times are optional goals. The clock keeps running after a missed gate or reset. Pause to restart, change courses or return to the main menu.
+Choose a route and wait for the three-second countdown. Pass the gold checkpoints in order. The pale ring previews the following checkpoint. An edge arrow points toward a target outside the view. Gold times are optional goals. **R** returns to a checkpoint with the clock running. **T** starts a fresh attempt immediately, skipping the countdown.
 
 | Route | Objective | Gold |
 | --- | --- | --- |
@@ -87,6 +90,16 @@ Choose a route and wait for the three-second countdown. Pass the gold checkpoint
 | Skyline Sprint | Six rooftop crossings. Sprint and jump, holding E for the taller landings | 22 s |
 | Chime Tower | Hold W + Shift + E to climb the clock face through three gates and finish on the roof | 5 s |
 | Silk Switchback | Hold right mouse through each landing and release between targets. Only a completed zip into each target counts | 12 s |
+| High Tide | Outrun the flood through six gates and reach the amber crown | 13 s |
+| Daily challenge | A different race at midnight UTC. Seven routes reverse direction in week two | Varies |
+
+**High Tide** starts on a flooded street in Crown Heights. Hold **W + Shift + E** up the first wall and across the skywalks. Catch the gold moth to pause the flood for two seconds while the race clock keeps running. At gate 4, stop and look left. Aim up at the wall ring, hold right mouse to zip, and keep climbing to the summit. You can also sprint and jump across. If a checkpoint goes underwater, use **T** for a fresh start. Failed attempts show your peak height and survival time. Only an escape saves a race time.
+
+**Ghost racing** starts after recording a personal best. A mint spider replays that route on future attempts and fades when you overlap. Toggle it under Settings. If you set a best before this update, match or improve it to record a ghost. Replays sample motion at 15 Hz for runs up to five minutes. One shared replay slot holds the last daily record, and each date keeps its own time.
+
+**Copy challenge link** on the results screen gives a friend the same course with your target time, or a height to beat after a flood loss. A dated link still opens that day's route after midnight. If the browser blocks clipboard access, copy the selected link manually. These are friendly targets encoded in the URL. Your ghost and saved records stay on your device.
+
+Choose **Spider** on the title screen to equip a color scheme. Sunspot is available from the start. Finish a timed event for Bloom, score a 1,000-point Open World combo for Volt and escape High Tide for Riptide. All four play identically.
 
 Each course's fastest time doubles as its completion record. Times and settings use localStorage. They stay in the same browser profile and origin. Private browsing, blocked storage or moving a standalone file may prevent persistence. No accounts, backend, external APIs or paid services are required.
 
@@ -107,6 +120,8 @@ npm run preview
 ```
 
 The build emits a normal static site in `dist/` and a separate double-clickable `dist/Silk Rush.html`. Serve `dist/index.html` over HTTP for the normal build. The standalone variant inlines the assets using `scripts/portable.js`.
+
+The public GitHub Pages site serves the tested standalone file as `index.html` on the `gh-pages` branch. Publish a new copy there when releasing a build. If you fork the game, change the public URL in `src/share.js` before building.
 
 ## Blender assets
 
@@ -147,9 +162,10 @@ For the last command, leave `npm run dev` running in another terminal or set `GA
 - `lighting.js` integrates sunlight through the shadow map, computes screen-space ambient occlusion and estimates one bounce of diffuse light from nearby visible surfaces. It uses half-resolution air and shading buffers, quarter-resolution bloom, and an original 24³ color grading lookup table. The final pass also traces wet street reflections.
 - `surfaces.js` generates normal, roughness and metallic maps, painted wear, wet patches and close-range relief. `breeze.js` drives particles and tree motion on the GPU. `reflections.js` uses a 448 × 256 planar reflection near visible water, capped at 24 updates per second in motion and four when still.
 - `districts.js`, `viaduct.js` and `skypark.js` add the port, terraces, suspension bridge and rooftop walks. `map.js` draws the island from the same footprints the game uses for traversal.
-- `courses.js` owns checkpoints, times and records. `main.js` coordinates input, pause, reset and the frame loop. `screens.js` and `hud.js` handle menus and gameplay feedback.
+- `courses.js` owns checkpoints, times and records. `daily.js` sets the calendar routes, `tide.js` defines the escape and renders the flood, and `ghost.js` animates a second copy of the rig. `looks.js` recolors the original spider's fur. `share.js` validates shared challenges.
+- `main.js` coordinates input, pause, reset and the frame loop. `screens.js` and `hud.js` handle menus and gameplay feedback.
 
-The Node suite drives each course in both views and checks ground, wall, roof, ceiling and corner transitions, camera clearance, chained jumps, vaults, wall runs, swing tension, release, zip, resets, invalid shots and storage. Playwright exercises both game modes, camera changes, parkour input, mouse buttons, all four finishes and persistence after reload.
+The Node suite drives each course in both views and checks ground, wall, roof, ceiling and corner transitions, camera clearance, chained jumps, vaults, wall runs, swing tension, release, zip, resets, invalid shots and storage. Playwright checks Open World, the four classic finishes, a dated challenge, High Tide failure and recovery, ghost playback, cosmetic unlocks, shared links and persistence after reload.
 
 ## Limits
 
