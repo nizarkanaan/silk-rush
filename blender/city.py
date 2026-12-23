@@ -28,7 +28,19 @@ for name, rgb in dict(
     mat.use_nodes = True
     shader = mat.node_tree.nodes.get('Principled BSDF')
     shader.inputs['Base Color'].default_value = color
-    shader.inputs['Roughness'].default_value = .68
+    rough, metal = .66, 0
+    if name in {'glass', 'sky'}:
+        rough, metal = .115, .2
+    elif name in {'brass', 'silver', 'copper', 'bronze'}:
+        rough, metal = .27, .77
+    elif name in {'zinc', 'lead', 'iron', 'patina'}:
+        rough, metal = .43, .54
+    elif name in {'teal', 'ochre', 'cherry', 'honey', 'navy'}:
+        rough, metal = .32, .09
+    elif name in {'leaf', 'sage', 'pine', 'cedar', 'wood'}:
+        rough = .86
+    shader.inputs['Roughness'].default_value = rough
+    shader.inputs['Metallic'].default_value = metal
     if name[0].isupper():
         shader.inputs['Emission Color'].default_value = color
         shader.inputs['Emission Strength'].default_value = 1

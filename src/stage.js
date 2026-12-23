@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { createNight, skyFragment } from './night.js'
+import { createNight, skyFragment, keyDirection } from './night.js'
 import { createHoops } from './hoops.js'
 import { createNursery } from './rescue.js'
 import { createWake } from './wake.js'
@@ -12,7 +12,8 @@ import { createLooks } from './looks.js'
 import { createGhost } from './ghost.js'
 import { createWorld } from './world.js'
 import { horizon } from './horizon.js'
-import { RADIUS } from './collision.js'
+import { createEnvironment } from './environment.js'
+import { createContactShadows } from './contactShadows.js'
 import { createLighting } from './lighting.js'
 import { createBreeze } from './breeze.js'
 import { updateSurfaces } from './surfaces.js'
@@ -32,10 +33,10 @@ function sunset(scene) {
   )
   scene.add(sky, new T.HemisphereLight(0xffefff, 0xb4a0c2, 1.65))
   const sun = new T.DirectionalLight(0xffd1a4, 2.5)
-  sun.position.set(-0.715, 0.365, -1).multiplyScalar(775)
+  sun.position.copy(keyDirection).multiplyScalar(850)
   sun.castShadow = true
   sun.shadow.mapSize.set(3072, 3072)
-  Object.assign(sun.shadow.camera, { left: -595, right: 595, top: 435, bottom: -188, near: 0.1, far: 1490 })
+  Object.assign(sun.shadow.camera, { left: -595, right: 595, top: 450, bottom: -250, near: 0.1, far: 1490 })
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = 0.08
   sun.shadow.bias = -0.00025
@@ -77,22 +78,6 @@ function makeGate(color) {
   return group
 }
 
-function makeShadow() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 96
-  const ctx = c.getContext('2d')
-  const glow = ctx.createRadialGradient(48, 48, 1, 48, 48, 48)
-  glow.addColorStop(0, 'rgba(11,6,23,.88)')
-  glow.addColorStop(0.53, 'rgba(14,6,27,.5)')
-  glow.addColorStop(1, 'rgba(9,4,21,0)')
-  ctx.fillStyle = glow
-  ctx.fillRect(0, 0, 96, 96)
-  return new T.Mesh(
-    new T.PlaneGeometry(1.7, 1.65).rotateX(-Math.PI * 0.5),
-    new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }),
-  )
-}
-
 export async function buildStage(canvas) {
   const scene = new T.Scene()
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
@@ -124,8 +109,6 @@ export async function buildStage(canvas) {
   for (const mesh of scene.children)
     if (mesh.castShadow && mesh.material?.isMeshStandardMaterial && !mesh.isInstancedMesh)
       mesh.material.shadowSide = T.DoubleSide
-  const shadow = makeShadow()
-  // The static shadow map is baked once. A contact decal follows the moving feet.
   spider.root.traverse((child) => {
     child.castShadow = false
     if (!child.isMesh) return
@@ -135,7 +118,8 @@ export async function buildStage(canvas) {
         '#include <opaque_fragment>',
         `
         float rim = pow(1. - clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6);
-        outgoingLight += mix(vec3(.16,.13,.26),vec3(.95,.41,.082),smoothstep(-.45,.82,normal.y))*rim;
+        vec3 edgeTint=mix(vec3(.95,.41,.082),vec3(.20,.68,1.),skyBlend);
+        outgoingLight += mix(vec3(.16,.13,.26),edgeTint,smoothstep(-.45,.82,inverseTransformDirection(normal,viewMatrix).y))*rim;
         #include <opaque_fragment>
       `,
       )
@@ -149,16 +133,21 @@ export async function buildStage(canvas) {
   const gates = [makeGate(0xffdc36), makeGate(0xfff8dd)]
   const strands = [silk, silk.clone()]
   const ends = [anchor, anchor.clone()]
-  scene.add(spider.root, shadow, ...strands, ...ends, ...gates)
+  scene.add(spider.root, ...strands, ...ends, ...gates)
+  const shadows = createContactShadows(scene, spider.root, world.boxes, renderer)
+  const environment = createEnvironment(renderer, scene, sky, skyline.map)
   const yAxis = new T.Vector3(0, 1, 0)
   const temp = new T.Vector3()
   const origin = new T.Vector3()
 
-  function resize(camera) {
-    renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, 1.6, Math.sqrt(2400000 / (innerWidth * innerHeight))),
-    )
-    renderer.setSize(innerWidth, innerHeight, false)
+  let scale = 1
+  function resize(camera, resolution = scale) {
+    scale = resolution
+    const pixels = innerWidth * innerHeight
+    const maximum = Math.min(window.devicePixelRatio, 1.6, Math.sqrt(2400000 / pixels))
+    // Keep the HUD and controls in CSS pixels and leave the simulation clock alone.
+    const ratio = Math.min(maximum, Math.max(maximum * scale, Math.sqrt(700000 / pixels)))
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
     lighting.resize(canvas.width, canvas.height)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
@@ -177,7 +166,8 @@ export async function buildStage(canvas) {
     sky.position.copy(cam.position)
     sky.material.uniforms.drift.value += dt * 0.025
     const effects = rig.options.effects
-    skyline(cam, dt, p.p, effects)
+    environment(effects)
+    skyline.update(cam, dt, p.p, effects)
     updateSurfaces(dt, p.p, effects)
     breeze(cam, dt, p.p, effects)
     moths.draw(!run)
@@ -189,12 +179,6 @@ export async function buildStage(canvas) {
     drawWings(p, rig, dt)
     drawWake(p, rig, dt)
     drawNursery(run ? null : rig.rescue, p.p, dt)
-    shadow.visible = rig.showBody && !!contact
-    if (contact) {
-      // Leave clearance for raised walkways and roof trim beneath the feet.
-      shadow.position.copy(p.p).addScaledVector(contact, -RADIUS + (contact.y === 1 ? 0.065 : 0.012))
-      shadow.quaternion.setFromUnitVectors(yAxis, contact)
-    }
     silk.material.color.setHex(p.web?.perfect || p.web?.charge === 1 ? 0xffd337 : 0xfffdf1)
     const first = 1 - T.MathUtils.smoothstep(rig.blend, 0, 0.21)
     const { from, extension } = spider.thread
@@ -234,7 +218,8 @@ export async function buildStage(canvas) {
         mesh.lookAt(temp.copy(prev).addScaledVector(g.respawn.up, g.radius * 0.47))
       }
     })
-    world.update(dt, p.p)
+    world.update(dt, p.p, effects, renderer.shadowMap.needsUpdate ? null : cam)
+    shadows(p, contact, effects, cam)
     if (effects) lighting.draw(scene, cam, rig.options.reduceTilt ? 0 : rig.widen)
     else renderer.render(scene, cam)
   }

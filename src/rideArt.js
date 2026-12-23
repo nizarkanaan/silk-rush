@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { kitMaterial, packFinish } from './environment.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const ink = 0x122344,
@@ -21,7 +22,7 @@ function models(scene, kit, name, frames) {
   root.traverse((part) => {
     if (!part.isMesh) return
     const m = part.material
-    const group = m.name === 'Enamel' ? 2 : m.emissive.getHex() ? 1 : 0
+    const group = m.name === 'Enamel' ? 2 : ['Marquee', 'Pearl', 'Glint'].includes(m.name) ? 1 : 0
     const g = part.geometry.clone().applyMatrix4(part.matrixWorld)
     g.deleteAttribute('uv')
     const tint = group === 2 ? new T.Color(0xffffff) : m.color.clone()
@@ -29,15 +30,13 @@ function models(scene, kit, name, frames) {
     const rgb = new Float32Array(g.attributes.position.count * 3)
     for (let i = 0; i < rgb.length; i += 3) tint.toArray(rgb, i)
     g.setAttribute('color', new T.BufferAttribute(rgb, 3))
+    if (group !== 1) packFinish(g, m)
     groups[group].push(g)
   })
   const meshes = []
   groups.forEach((geos, i) => {
     if (!geos.length) return
-    const mat =
-      i === 1
-        ? new T.MeshBasicMaterial({ vertexColors: true })
-        : new T.MeshPhongMaterial({ vertexColors: true, shininess: 22, specular: 0x494148 })
+    const mat = i === 1 ? new T.MeshBasicMaterial({ vertexColors: true }) : kitMaterial()
     const mesh = new T.InstancedMesh(mergeGeometries(geos), mat, frames.length)
     mesh.name = name + [' body', ' lights', ' paint'][i]
     if (i === 2) frames.forEach((_, j) => mesh.setColorAt(j, new T.Color(enamel[j % enamel.length])))
@@ -126,7 +125,7 @@ function structure(scene, frame) {
       }
     }
   }
-  const metal = new T.MeshPhongMaterial({ shininess: 23, specular: 0x41384a }),
+  const metal = new T.MeshStandardMaterial({ roughness: 0.34, metalness: 0.36 }),
     glow = new T.MeshBasicMaterial()
   batches.forEach((batch, i) => {
     if (!batch.length) return

@@ -23,9 +23,13 @@ for name, rgb in dict(
     mat.diffuse_color = color
     shader = mat.node_tree.nodes.get('Principled BSDF')
     shader.inputs['Base Color'].default_value = color
-    metal = name in {'Steel', 'Bronze', 'Brass'}
-    shader.inputs['Metallic'].default_value = .36 if metal else .06
-    shader.inputs['Roughness'].default_value = .32 if metal else .48
+    rough, metal = {
+        'Steel': (.3, .62), 'Bronze': (.32, .72), 'Brass': (.22, .77),
+        'Enamel': (.22, .15), 'Carmine': (.21, .12), 'Glass': (.105, .24),
+        'Sky': (.14, .21), 'Velvet': (.86, 0),
+    }.get(name, (.45, .045))
+    shader.inputs['Metallic'].default_value = metal
+    shader.inputs['Roughness'].default_value = rough
     if name in ('Glass', 'Sky', 'Glint', 'Marquee', 'Pearl'):
         shader.inputs['Emission Color'].default_value = color
         shader.inputs['Emission Strength'].default_value = 1 if name in ('Marquee', 'Pearl') else .32

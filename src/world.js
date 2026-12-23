@@ -1,5 +1,9 @@
 import { roofMaterials, dressRoof } from './roofArt.js'
-import { districtWalls } from './facades.js'
+import { districtWalls, paintRoom } from './facades.js'
+import { architectureArt } from './architectureArt.js'
+import { createLife } from './life.js'
+import { packFinish, kitMaterial } from './environment.js'
+import { kitVisibility } from './visibility.js'
 import { districtShops, districtShopLight } from './streets.js'
 import { dressBlocks, structuralDetails } from './architecture.js'
 import { emberLayout, emberScene } from './ember.js'
@@ -314,6 +318,7 @@ function facade(style) {
           )
           if (rand() < 0.45) fill(ctx, '#32193562', px, py + h * 0.76, w * 0.27, h * 0.24)
         }
+        paintRoom(c, glow, px, py + blind, w, h - blind, style * 72 + (6 * y) / 128 + x / 128)
       } else {
         fill(c, rand() > 0.5 ? '#dda89425' : '#90b9c516', px, py, w, h)
       }
@@ -468,7 +473,7 @@ function storefronts() {
 
 // Bake all the light spilling onto the pavement into one low-res city map.
 // Its second UV set stays fixed while the wet asphalt texture repeats.
-function lightPavement(mesh, lights) {
+function pavementAtlas(lights) {
   const c = context(1024)
   fill(c, '#000', 0, 0, 1024, 1024)
   c.scale(1024 / CITY_WIDTH, 1024 / CITY_WIDTH)
@@ -484,15 +489,18 @@ function lightPavement(mesh, lights) {
     fill(c, glow, -1, -1, 2, 2)
     c.restore()
   }
-  const { geometry, material } = mesh
+  const map = texture(c)
+  map.channel = 1
+  return map
+}
+function lightPavement({ geometry, material }, map) {
   const { position, uv } = geometry.attributes
   const city = uv.clone()
   for (let i = 0; i < city.count; i++)
     city.setXY(i, 0.5 + position.getX(i) / CITY_WIDTH, 0.5 - position.getZ(i) / CITY_WIDTH)
   geometry.setAttribute('uv1', city)
   material.emissive.set(0xffffff)
-  material.emissiveMap = texture(c)
-  material.emissiveMap.channel = 1
+  material.emissiveMap = map
   material.onBeforeRender = () => {
     material.emissiveIntensity = 0.23 * nightMix.value
   }
@@ -514,6 +522,7 @@ function architecture(scene, { buildings, bridges, ground, modules, additions })
     roof = roofs[0],
     street = streetSurface(),
     timber = boardwalk()
+  timber.name = 'Boardwalk'
   roof.vertexColors = true
   const roofTints = [
     [1, 1, 1],
@@ -634,9 +643,14 @@ function architecture(scene, { buildings, bridges, ground, modules, additions })
       beam(gold, x, y - 0.003, z + 1.6 * s, 10, 0.02, 0.13)
     }
   }
+  for (const x of [133, 148, 163, 178, 193]) {
+    lights.push([x, 375.5, 7, 5, '#ffb159'], [x, 387.5, 7, 5, '#ffcb76'])
+  }
+  lights.push([80, 363, 9, 5, '#68ffeb'], [-105, 363, 9, 5, '#ff6651'])
+  const spill = pavementAtlas(lights)
   for (const [mat, geometries] of batches) {
     const mesh = new T.Mesh(mergeGeometries(geometries), mat)
-    if (mat === street) lightPavement(mesh, lights)
+    if (mat === street || mat === timber) lightPavement(mesh, spill)
     mesh.receiveShadow = true
     mesh.castShadow = mat !== street && !mat.isMeshBasicMaterial
     scene.add(mesh)
@@ -646,6 +660,7 @@ function architecture(scene, { buildings, bridges, ground, modules, additions })
 
 function installKit(scene, kit, modules) {
   const contacts = []
+  const batches = []
   for (const [name, instances] of Object.entries(modules)) {
     const root = kit.getObjectByName(name)
     // Blender roots are spread out for editing; bring each to the origin before instancing.
@@ -669,6 +684,7 @@ function installKit(scene, kit, modules) {
       const m = part.material,
         lit = m.emissive.getHex() !== 0
       const color = lit ? m.emissive : m.color
+      if (!lit) packFinish(g, m)
       const values = new Float32Array(g.attributes.position.count * 3)
       for (let j = 0; j < values.length; j += 3) color.toArray(values, j)
       g.setAttribute('color', new T.BufferAttribute(values, 3))
@@ -677,16 +693,14 @@ function installKit(scene, kit, modules) {
     })
     for (const group of [diffuse, luminous]) {
       if (!group.length) continue
-      const material =
-        group === diffuse
-          ? new T.MeshLambertMaterial({ vertexColors: true })
-          : new T.MeshBasicMaterial({ vertexColors: true })
+      const material = group === diffuse ? kitMaterial() : new T.MeshBasicMaterial({ vertexColors: true })
       const mesh = new T.InstancedMesh(mergeGeometries(group), material, instances.length)
       instances.forEach(({ x, y, z, rotation }, i) =>
         mesh.setMatrixAt(i, new T.Matrix4().makeRotationY(rotation).setPosition(x, y, z)),
       )
       mesh.castShadow = mesh.receiveShadow = group === diffuse
       mesh.name = name
+      batches.push(mesh)
       scene.add(mesh)
       for (const g of group) g.dispose()
     }
@@ -699,6 +713,7 @@ function installKit(scene, kit, modules) {
   fill(c, fade, 0, 0, 64, 64)
   const shade = new T.MeshBasicMaterial({ map: texture(c), transparent: true, depthWrite: false })
   scene.add(new T.Mesh(mergeGeometries(contacts), shade))
+  return kitVisibility(batches)
 }
 
 // A small flock circles high above the rooftops. One dynamic buffer for all wings.
@@ -740,10 +755,12 @@ export async function createWorld(scene) {
     ),
   )
   architecture(scene, layout)
+  const detail = architectureArt(scene, layout)
   murals(scene, layout.buildings)
-  installKit(scene, kit.scene, layout.modules)
+  const visibleKit = installKit(scene, kit.scene, layout.modules)
   installKit(scene, harbor.scene, layout.harbor)
   installKit(scene, crowns.scene, layout.crowns)
+  const life = createLife(scene, layout, kit.scene)
   viaductScene(scene)
   skyparkScene(scene)
   parkScene(scene)
@@ -756,7 +773,10 @@ export async function createWorld(scene) {
   return {
     boxes: layout.boxes,
     map: { ground: layout.ground, buildings: layout.buildings },
-    update(dt, position) {
+    update(dt, position, effects, camera) {
+      visibleKit(camera, effects)
+      detail(position, effects)
+      life(dt, position, effects)
       gardens(dt, position)
       carnival(dt, position)
       ember(dt, position)

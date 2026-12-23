@@ -6,6 +6,7 @@ import {
   MathUtils,
   RedFormat,
   RepeatWrapping,
+  Vector3,
 } from 'three'
 
 // A seamless cloud field shared by the sky and water reflection. Generate
@@ -51,9 +52,11 @@ function cloudField() {
 
 // One sky, one shadow atlas. Keep the lights on the same horizon throughout the fade.
 export const nightMix = { value: 0 }
+export const keyDirection = new Vector3(-1.16, 0.69, -1).normalize()
 export function createNight(scene, sky, sun) {
   const ambient = scene.children.find((child) => child.isHemisphereLight)
   sky.material.uniforms.night = nightMix
+  sky.material.uniforms.keyDirection = { value: keyDirection }
   sky.material.uniforms.clouds = { value: cloudField() }
   // Opaque geometry has already filled the depth buffer before the sky pass.
   sky.renderOrder = 1
@@ -78,6 +81,7 @@ export function createNight(scene, sky, sun) {
 // mirror pass. Only fragments inside the disc need the extra lunar detail.
 export const skyFragment = `
   varying vec3 ray;
+  uniform vec3 keyDirection;
   uniform float drift, night;
   uniform sampler2D clouds;
   float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.54);}
@@ -139,7 +143,7 @@ export const skyFragment = `
     // From the highest roofs the visible horizon sinks below eye level.
     float rise=clamp((cameraPosition.y-45.)*.00091,0.,.24);
     float h=max(0.,d.y+rise*(1.-d.y));
-    vec3 light=normalize(vec3(-.715,.365,-1.));
+    vec3 light=keyDirection;
     float dist=length(light-d);
     float sunset=exp(-dist*1.4);
     vec3 sky=mix(vec3(1.05,.46,.32),vec3(.42,.14,.38),smoothstep(.015,.43,h));
@@ -172,13 +176,13 @@ export const skyFragment = `
     // Soft sunlight shafts between clouds. The true shadowed light shafts
     // around buildings are handled separately by the lighting pass.
     vec3 rel=d-light*dot(d,light);
-    vec2 ang=vec2(dot(rel,vec3(-.813,0.,.581)),rel.y)/max(.01,length(rel));
+    vec2 ang=vec2(dot(rel,normalize(cross(vec3(0.,1.,0.),light))),rel.y)/max(.01,length(rel));
     float beam=smoothstep(.47,.65,field(ang*.83))+.38*smoothstep(.48,.67,field(ang*2.4));
     sky+=vec3(.37,.164,.032)*beam*exp(-dist*2.15)*(1.-cover*.68);
     sky+=vec3(.61,.24,.014)*exp(-dist*2.9)+vec3(1.36,.72,.10)*exp(-dist*9.);
     sky+=vec3(1.84,1.29,.85)*(1.-smoothstep(.068,.070,dist));
     if(night>.0) {
-      vec3 axis=normalize(vec3(-1.23,.78,-1.));
+      vec3 axis=light;
       vec3 east=normalize(cross(axis,vec3(0.,1.,0.)));
       float span=distance(axis,d);
       float horizon=clamp(cameraPosition.y*.0017,0.,.3);

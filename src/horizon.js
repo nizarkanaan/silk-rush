@@ -111,7 +111,7 @@ export function horizon(scene) {
   skyline.position.y = 42
   scene.add(skyline)
   const water = tidalWater(scene)
-  return (camera, dt, player, effectsEnabled) => {
+  function update(camera, dt, player, effectsEnabled) {
     skyline.position.x = camera.position.x * 0.98
     skyline.position.z = camera.position.z * 0.98
     // Keep the distant skyline in view when gliding above town.
@@ -120,4 +120,5 @@ export function horizon(scene) {
     skyline.scale.y = 1 + rise / 102
     water(camera, dt, player, effectsEnabled)
   }
+  return { map, update }
 }

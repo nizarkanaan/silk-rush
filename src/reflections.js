@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { nightMix } from './night.js'
+import { nightMix, keyDirection } from './night.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
 // The two bays and the four exposed sides of the island. Cull the mirror pass
@@ -44,11 +44,12 @@ const shader = {
     uniform sampler2D tDiffuse;
     uniform float time, mirror, night;
     uniform vec3 wake;
+    uniform vec3 keyDirection;
     void main() {
       vec2 p=point.xz;
       vec3 ray=point-cameraPosition;
       float d=length(ray.xz);
-      vec2 s=normalize(vec2(mix(-.715,-1.23,night),-1.));
+      vec2 s=normalize(keyDirection.xz);
       float x=dot(p,vec2(s.y,-s.x)), z=dot(p,s);
       float chop=sin(z*5.+sin(x*1.4+time)+time*2.)*.5+
         sin(z*12.+cos(x+z*.5+time*.72)-time*2.1)*.35;
@@ -87,6 +88,7 @@ export function tidalWater(scene) {
     shader,
   })
   sea.getRenderTarget().texture.type = T.UnsignedByteType
+  sea.material.uniforms.keyDirection = { value: keyDirection }
   sea.rotation.x = -Math.PI / 2
   sea.position.y = seaLevel
   scene.add(sea)

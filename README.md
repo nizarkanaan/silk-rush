@@ -70,15 +70,17 @@ Starting a game or accepting a challenge requests fullscreen and mouse capture. 
 
 If the browser declines mouse capture, **middle-drag** or use the **arrow keys** to look. Left and right clicks still operate both webs. Losing focus or mouse capture pauses play. Use Settings for look sensitivity, camera comfort, graphics, sound effects and movement tips.
 
-**Game audio** controls all sound. Disable **Music** to keep the sound effects alone. The original synth score adds percussion and arpeggios as you move faster or build a combo. It fades on pause.
+**Game audio** controls all sound. Disable **Music** to hear movement, passing traffic, trains and rooftop vents on their own. City sounds change with your distance from the source. The original synth score adds percussion and arpeggios as you move faster or build a combo. It fades on pause.
 
 ## Graphics
 
-**Enhanced graphics** is on by default. Switch it off in Settings if frame rate drops. This skips the atmospheric and lens passes, mirrored water, moving dust and petals, canopy motion, rooftop parallax and puddle reflections. Surface textures, static shadows, the spider's rim light and the distant fog stay visible.
+**Enhanced graphics** is on by default. Press **N** to see sunset turn to moonlight in the glass, on the spider and across the bay. Try the Ferris wheel at Carnival Pier for moving shadows on the boardwalk. Glide down from Zenith Row for a closer look at the lit rooms, balconies, fire escapes and rooftop gardens.
+
+Switch enhanced graphics off in Settings for a lighter render. This skips the atmospheric and lens passes, HDR sky reflections, moving ride shadows, mirrored water, moving dust and petals, steam, canopy motion, rooftop parallax and puddle reflections. Surface textures, static shadows, the spider's rim light and the distant fog stay visible.
 
 - **Reduce camera tilt** softens rotations and disables speed-based widening, peripheral blur and color separation. Depth-of-field blur appears only behind menus. The reticle and timers stay sharp.
 - Visit **Sunburst Bridge** for light shafts. Run onto the deck and look left over the edge for the reflections. **Lantern Park** has falling petals and wind in the trees. At the start of **Underpass Loop**, step into the puddle beside the centerline to send ripples across it.
-- The scene uses WebGL 2. Rendering is capped at about 2.4 million pixels. Devices that support floating-point color targets use a higher dynamic range for glow and highlights.
+- The scene uses WebGL 2. Devices with floating-point color targets use a higher dynamic range for reflections, glow and highlights. The 3D view is capped at about 2.4 million pixels. If play stays below 49 fps, the game can step down to 85% and 72% of the original render dimensions. It steps back up after sustained play at 58 fps or better. Controls, physics and HUD resolution stay the same.
 
 ## Exploring the city
 
@@ -215,7 +217,9 @@ For the browser suites, leave `npm run dev` running in another terminal or set `
 - `movement.js`, `collision.js` and `web.js` run fixed 120 Hz physics with swept collision volumes, a moving surface frame and unilateral rope tension. The short sweeps use a static spatial index. The camera uses separate clearance sweeps in `camera.js`.
 - `slingshot.js` checks both anchors and keeps the draw on the supporting surface. `combo.js` tracks linked moves and saves the best score. `moths.js` animates the swarm in one instanced draw and checks the spider's swept path for catches.
 - `silk.js` aims the articulated abdomen and tracks the `SilkOrigin` marker on the Blender rig. The visible thread follows that marker during swings and zips. Physics uses the body's collision center so the casting animation adds no input delay or extra force. In first person the line extends through the hidden marker toward the camera.
-- `stage.js`, `world.js`, `horizon.js` and `spider.js` render the scene. The engine batches architecture, instances repeated modules, caches a static shadow map and uses a contact shadow under the moving spider. `pigeons.js` animates the rooftop birds in one instanced draw.
+- `stage.js`, `world.js`, `horizon.js` and `spider.js` render the scene. `visibility.js` filters repeated props for the camera and the mirrored bay. `quality.js` adjusts resolution during live play. `pigeons.js` animates the rooftop birds in one instanced draw.
+- `environment.js` packs roughness, metalness and emission into three bytes per vertex for batched Blender models. On supported devices it captures the sky and skyline at sunset and night once in two 128-pixel cube maps. `contactShadows.js` follows each foot, clips shadows to the supporting surface and draws the moving ride shadows separately from the cached city shadows.
+- `architectureArt.js` adds district-specific building details. `life.js` animates the street traffic, bay trains, advertising and rooftop steam. `sound.js` mixes the local ambience.
 - `lighting.js` integrates sunlight through the shadow map, computes screen-space ambient occlusion and estimates one bounce of diffuse light from nearby visible surfaces. It uses half-resolution air and shading buffers, quarter-resolution bloom, and an original 24³ color grading lookup table. The final pass also traces wet street reflections.
 - `surfaces.js` generates normal, roughness and metallic maps, painted wear, wet patches and close-range relief. `breeze.js` drives particles and tree motion on the GPU. `reflections.js` uses a 448 × 256 planar reflection near visible water, capped at 24 updates per second in motion and four when still.
 - `districts.js`, `viaduct.js` and `skypark.js` add the port, terraces, suspension bridge and rooftop walks. `map.js` draws the island from the same footprints the game uses for traversal.
@@ -235,5 +239,6 @@ The Node suite drives each course in both views and checks ground, wall, roof, c
 - The spider and buildings use exaggerated game scale. Major surfaces use axis-aligned collision boxes. Rounded tanks, foliage, domes and sloped roofs use approximate collision boxes. Carnival Pier uses oriented collision boxes for the rides. The track is a continuous strip across both rails. The cars, gondolas and beams have simplified silhouettes. Fine trim, bulbs, individual restraints, thin bridge cables and crane rigging are decorative. A squeeze between solid moving and fixed parts can return you to your launch roof. Individual feet can overhang a sharp corner while the body remains supported.
 - The camera pulls close and hides the body when obstructed or aimed steeply away from a surface. Reduced tilt softens rotation but wall and ceiling transitions still change the view.
 - Local bounce light and wet street reflections depend on what the camera sees. Off-screen buildings can disappear from puddles. The bay uses a separate mirrored view. Narrow objects and animated foliage can differ slightly from their cached shadows.
+- Glass reflects a shared skyline. Window interiors are illustrated. Shallow balconies and fire escapes are decorative so the walls stay clear for climbing. Street traffic fades near the spider. The express trains run across the bay outside web range. The Ferris wheel and coaster at Carnival Pier remain rideable.
 - The city has a fixed boundary. Crossing it or falling out returns you to a safe point. Web lines run straight to their anchors and do not wrap around intervening buildings.
 - Automated browser checks exercised Chromium's fallback controls because the test browser denied native pointer lock. Native captured mouse movement still needs a manual check in a browser that grants it.

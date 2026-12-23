@@ -202,7 +202,7 @@ export function carnivalScene(scene, rides, kit) {
     block(ink, x, 1.19, z, 3.54, 0.28, 3.54)
     lamp(gold, x, 0.97, z, 3.51, 0.12, 3.51)
     for (const s of [-1, 1]) {
-      block(coral, x + 0.52 * s, y / 2, z, 0.3, y - 2.3, 1.36)
+      block(coral, x + 0.52 * s, y / 2, z, 0.3, y - 2.3, 1.354)
       block(coral, x, y / 2, z + 0.52 * s, 1.36, y - 2.3, 0.3)
       lamp(color, x, y / 2, z + 0.68 * s, 0.12, y - 2.3, 0.06)
       lamp(gold, x + 0.68 * s, y / 2, z, 0.06, y - 2.3, 0.12)

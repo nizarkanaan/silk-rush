@@ -2,7 +2,8 @@ import { createScore } from './music.js'
 
 // Audio starts only after user interaction. The wind, percussion and silks
 // share a single noise buffer. Everything else is synthesized from notes.
-let ctx, noise, breeze, score
+let ctx, noise, breeze, score, tires, wheels, steam
+let streetActive = false
 export function unlock() {
   if (!window.AudioContext) return
   if (!ctx) {
@@ -16,8 +17,29 @@ export function unlock() {
 
 export function music(state) {
   if (!ctx) return
+  streetActive = !!(state.active && state.sound)
+  if (!streetActive)
+    for (const source of [tires, wheels, steam]) source?.gain.setTargetAtTime(0, ctx.currentTime, 0.035)
   if (state.active && state.enabled) score ??= createScore(ctx, noise)
   score?.(state)
+}
+
+// Each bed shares the wind buffer. Move its level and cutoff together so
+// nearby traffic swells and recedes, with no constant city-wide noise floor.
+export function streetSounds(car, train, vent) {
+  if (!ctx || !streetActive) return
+  const t = ctx.currentTime
+  const pass = Math.max(0, 1 - car / 31) ** 2
+  const rumble = Math.max(0, 1 - (train - 60) / 116) ** 2
+  const hiss = Math.max(0, 1 - vent / 13) ** 2
+  if (pass) tires ??= air('lowpass', 440)
+  if (rumble) wheels ??= air('bandpass', 165)
+  if (hiss) steam ??= air('bandpass', 1950)
+  tires?.gain.setTargetAtTime(pass * 0.045, t, 0.18)
+  tires?.tone.setTargetAtTime(270 + 920 * pass, t, 0.16)
+  wheels?.gain.setTargetAtTime(rumble * 0.092, t, 0.42)
+  wheels?.tone.setTargetAtTime(142 + 82 * rumble, t, 0.41)
+  steam?.gain.setTargetAtTime(hiss * 0.009, t, 0.3)
 }
 
 function air(type, frequency, start, duration) {

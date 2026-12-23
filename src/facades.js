@@ -23,6 +23,93 @@ function tile(ctx) {
 const gold = ['#ffd991', '#ffae55', '#ffce8a', '#ffead0']
 const lagoon = ['#86f3e6', '#ffeead', '#96dbff', '#ffd37e']
 
+// Paint rooms underneath the mullions. Repeat the same drawing in the lamp
+// map so shelving and curtains stay readable when the windows light up.
+export function paintRoom(c, glow, x, y, w, h, seed) {
+  if (h < w * 0.32) return
+  const n = Math.imul(seed + 1, 2654435761) >>> 0
+  const style = (n >>> 9) % 5
+  for (const ctx of [c, glow]) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(w / 100, h / 100)
+    if (n & 32) {
+      ctx.translate(100, 0)
+      ctx.scale(-1, 1)
+    }
+    function shape(color, ...points) {
+      ctx.beginPath()
+      for (let i = 0; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1])
+      ctx.fillStyle = color
+      ctx.fill()
+    }
+    function block(color, ...p) {
+      ctx.fillStyle = color
+      ctx.fillRect(...p)
+    }
+    const dark = '#301931b0',
+      soft = '#40183373',
+      cream = '#fff4c2a8'
+    // Ceiling, two side walls, and the floor beyond the window sill.
+    shape('#51253e3b', 0, 0, 100, 0, 75, 17, 19, 17)
+    shape('#481b3a42', 0, 0, 19, 17, 19, 85, 0, 100)
+    shape('#481b3a22', 100, 0, 75, 17, 75, 85, 100, 100)
+    shape('#481b3a52', 0, 100, 19, 85, 75, 85, 100, 100)
+    if (style === 0) {
+      // Record shelves and a low turntable.
+      block(soft, 17, 31, 33, 54)
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 6; j++) {
+          const size = 6 + ((i * 3 + j * 5) % 9)
+          block(j % 2 ? cream : dark, 19 + j * 5, 48 + i * 17 - size, 4, size)
+        }
+        block(dark, 16, 48 + 17 * i, 36, 3)
+      }
+      block(dark, 54, 70, 42, 22)
+      block(soft, 58, 66, 30, 4)
+    } else if (style === 1) {
+      // Desk with a cool monitor and a task lamp.
+      block(dark, 6, 72, 80, 6)
+      for (const u of [9, 78]) block(dark, u, 76, 4, 24)
+      block(dark, 54, 46, 28, 18)
+      block('#9dd6e7ad', 56, 48, 24, 13)
+      block(dark, 66, 64, 4, 8)
+      block(dark, 18, 52, 2, 20)
+      shape(dark, 13, 50, 25, 50, 31, 59, 8, 59)
+    } else if (style === 2) {
+      // A tall houseplant and two framed prints.
+      for (const u of [38, 59]) {
+        block(soft, u, 33, 16, 21)
+        block(cream, u + 2, 35, 12, 17)
+        shape(soft, u + 2, 52, u + 9, 41, u + 14, 52)
+      }
+      block(dark, 57, 66, 42, 34)
+      block(soft, 16, 78, 17, 17)
+      block(dark, 23, 45, 2, 34)
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath()
+        ctx.ellipse(i % 2 ? 32 : 15, 38 + i * 6, 6, 13, i % 2 ? 0.8 : -0.8, 0, 2 * Math.PI)
+        ctx.fill()
+      }
+    } else if (style === 3) {
+      // Loft with pendant lamps over a dining counter.
+      for (const u of [24, 50, 76]) {
+        block(soft, u - 1, 0, 2, 31)
+        shape(soft, u - 3, 30, u + 3, 30, u + 9, 37, u - 9, 37)
+        block(cream, u - 6, 37, 12, 3)
+      }
+      block(soft, 13, 69, 71, 22)
+      block(dark, 10, 65, 78, 4)
+    }
+    if (n & 8 || style === 4) {
+      shape(soft, 0, 0, 21, 0, 9, 60, 17, 100, 0, 100)
+      shape(soft, 78, 0, 100, 0, 100, 100, 88, 100, 92, 60)
+    }
+    if (n & 4) for (let i = 0; i < 5; i++) block('#22143366', 0, 3 + i * 4, 100, 1.5)
+    ctx.restore()
+  }
+}
+
 function paint(draw, variant, seed) {
   const c = surface(1),
     lamps = surface(0.5)
@@ -91,6 +178,7 @@ function paint(draw, variant, seed) {
       rect(light, x, y + blind, w, h - blind, light)
       rect(gradient('#fffbd823', '#80212f47', y, h), x, y, w, h, '#2e0b2c24')
       if (rand() < 0.48) rect('#14102d55', x, y + h * 0.72, w * (0.2 + 0.3 * rand()), h * 0.28, '#0007')
+      paintRoom(c, lamps, x, y + blind, w, h - blind, seed)
     }
     for (let i = 1; i < columns; i++) rect(trim, x + (w * i) / columns - 1, y, 2, h, 'black')
     for (let i = 1; i < rows; i++) rect(trim, x, y + (h * i) / rows - 0.8, w, 1.6, light && 'black')
@@ -99,6 +187,14 @@ function paint(draw, variant, seed) {
     c.lineWidth = 2.4
     c.strokeStyle = trim
     c.stroke(shape)
+    // The lower corners collect rain streaks. A separate seed keeps the
+    // weathering independent of the pattern of lights and shutters.
+    const stains = (seed >>> 18) % 3
+    for (let i = 0; i < stains; i++) {
+      const dx = x + (i ? w - 2 : 1)
+      const runoff = 3 + ((seed >>> (5 * i)) % 8)
+      rect(gradient('#35162339', '#331e2900', y + h, runoff), dx, y + h, 1.7, runoff)
+    }
   }
   const tools = { c, rect, line, oval, gradient, pane, rand }
   for (let floor = 0; floor < 12; floor++) {
@@ -116,24 +212,15 @@ function paint(draw, variant, seed) {
     metalness: draw === zenith || draw === quay ? 0.24 : 0.04,
     vertexColors: true,
   })
-  // An environment gradient and low sun reflected in the glass follow the
-  // camera direction. The glass and its lit neighbours share one texture fetch.
+  // Recover unlit panes from the packed glass mask to catch sky highlights.
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.dusk = nightMix
-    shader.fragmentShader =
-      'uniform float dusk;\n' +
-      shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
       float windowMask=1.-smoothstep(.06,.39,abs(emissiveColor.a-.5));
-      vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-      float glint=max(0.,dot(r,normalize(vec3(-.715,.365,-1.))));
-      vec3 skyHue=mix(vec3(.075,.16,.28),vec3(.63,.24,.16),1.-smoothstep(.05,.6,abs(r.y)));
-      skyHue+=vec3(.93,.52,.22)*pow(glint,40.);
-      skyHue=mix(skyHue,vec3(.054,.09,.21)+vec3(.16,.37,.55)*pow(glint,21.),dusk);
-      totalEmissiveRadiance+=skyHue*windowMask*(.095+.31*smoothstep(-.25,.3,r.y));
-      `,
-      )
+      roughnessFactor=mix(roughnessFactor,.13,windowMask);
+      metalnessFactor=mix(metalnessFactor,.19,windowMask);`,
+    )
   }
   material.onBeforeRender = () => {
     material.emissiveIntensity = 0.48 + nightMix.value * 1.15

@@ -42,7 +42,7 @@ export function facadeFinish(w, h, vertical, style) {
   c.fillStyle = '#c9955a'
   c.fillRect(x - 4, y - 4, w + 8, h + 9)
   c.fillRect(x - 5, y + h + 3, w + 10, 4)
-  c.fillStyle = '#62690d'
+  c.fillStyle = '#622631'
   c.fillRect(x, y, w, h)
   c.fillStyle = '#b88840'
   c.fillRect(x + w / 2 - 2, y, 4, h)

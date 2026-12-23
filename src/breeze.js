@@ -2,7 +2,9 @@ import * as T from 'three'
 
 // Bend the upper canopy in local space, keeping trunks and contact shadows still.
 function sway(mesh, wind, blossom) {
-  mesh.material.onBeforeCompile = (shader) => {
+  const compile = mesh.material.onBeforeCompile
+  mesh.material.onBeforeCompile = (shader, renderer) => {
+    compile.call(mesh.material, shader, renderer)
     shader.uniforms.wind = wind
     shader.uniforms.crownOffset = { value: blossom ? 3.6 : 0 }
     shader.vertexShader =

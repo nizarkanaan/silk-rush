@@ -91,7 +91,10 @@ const extract = `
   uniform vec2 pixel;
   vec3 bright(vec2 uv){
     vec3 c=texture2D(image,uv).rgb;
-    return min(c,vec3(3.))*smoothstep(.58,1.18,max(c.r,max(c.g,c.b)));
+    // A soft knee keeps painted red surfaces clean while retaining fine
+    // saturated neon and high-energy lights in the linear HDR buffer.
+    float energy=mix(dot(c,vec3(.2126,.7152,.0722)),max(c.r,max(c.g,c.b)),.34);
+    return min(c,vec3(3.4))*smoothstep(.54,1.34,energy);
   }
   void main(){
     vec2 d=pixel*1.1;
@@ -177,11 +180,11 @@ const finish = `
     vec3 color=lens();
     vec4 atmosphere=texture2D(air,vUv);
     color=color*(1.-atmosphere.a)+atmosphere.rgb;
-    vec3 glow=texture2D(bloom,vUv).rgb*.21+textureLod(bloom,vUv,2.1).rgb*.13;
-    color=max(color+glow*(1.+.8*night),vec3(0.));
+    vec3 glow=texture2D(bloom,vUv).rgb*.22+textureLod(bloom,vUv,2.1).rgb*.092;
+    color=max(color+glow*(1.+.76*night),vec3(0.));
     color*=1.-(.32+.20*rush)*dot(edge,edge);
     // Roll off HDR highlights and look up the grade in perceptual space.
-    color=min(color,vec3(.72))+.28*(1.-exp(-max(color-.72,vec3(0.))/.28));
+    color=min(color,vec3(.62))+.38*(1.-exp(-max(color-.62,vec3(0.))/.38));
     vec3 tint=texture(palette,(sqrt(color)*23.+.5)/24.).rgb;
     gl_FragColor=vec4(tint*tint,1.);
     #include <colorspace_fragment>

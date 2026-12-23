@@ -18,6 +18,7 @@ import { coach, hud, notify, resetHints } from './hud.js'
 import { sound, unlock, wind, music } from './sound.js'
 import { Rescue } from './rescue.js'
 import { summit, destinations, outerDistricts, rides } from './map.js'
+import { resolutionBudget } from './quality.js'
 
 const options = {
   sensitivity: 1,
@@ -588,6 +589,7 @@ function draw(dt) {
   wind(options.sound ? speed : 0)
   music({
     active: true,
+    sound: options.sound,
     enabled: options.sound && options.music,
     speed,
     combo: run ? 0 : combo.multiplier,
@@ -607,11 +609,17 @@ function advance(seconds) {
   if (active()) draw(seconds)
   else acc = 0
 }
+const resolution = resolutionBudget()
 function frame(now) {
-  const delta = Math.max(0, Math.min(0.1, (now - last) / 1000))
+  const elapsed = (now - last) / 1000
+  const delta = Math.max(0, Math.min(0.1, elapsed))
   last = now
   if (page === 'looks') stage?.preview(delta, view)
-  else if (!manual) advance(delta)
+  else if (!manual && active()) {
+    const scale = resolution(elapsed)
+    if (scale) stage.resize(rig.camera, scale)
+    advance(delta)
+  }
   requestAnimationFrame(frame)
 }
 const manual = new URLSearchParams(location.search).has('manual')
