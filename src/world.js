@@ -1,4 +1,5 @@
 import { asset } from './assets.js'
+import { rooftopPigeons } from './pigeons.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -505,5 +506,13 @@ export async function createWorld(scene) {
   const kit = await new GLTFLoader().loadAsync(asset('models/city.glb'))
   architecture(scene, layout)
   installKit(scene, kit.scene, layout.modules)
-  return { boxes: layout.boxes, update: flock(scene) }
+  const overhead = flock(scene)
+  const perched = rooftopPigeons(scene)
+  return {
+    boxes: layout.boxes,
+    update(dt, position) {
+      overhead(dt)
+      perched(dt, position)
+    },
+  }
 }

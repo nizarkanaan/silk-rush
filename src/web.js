@@ -34,7 +34,7 @@ export function beginWeb(player, kind, hit) {
     v.addScaledVector(hit.point.clone().sub(p).normalize(), 4)
   }
   player.detach()
-  player.web = { kind, ...hit }
+  player.web = { kind, ...hit, entrySpeed: v.length() }
   return null
 }
 

@@ -44,7 +44,7 @@ export const courses = [
     id: 'skyline',
     name: 'Skyline Sprint',
     type: 'Race',
-    description: 'Cross six rooftops. Jump from the edges and zip up the taller buildings.',
+    description: 'Jump between rooftops. Hold E for tall walls or right-click to zip.',
     gold: 22,
     ...route(3.6, [
       [45, 28.3, 15],
@@ -60,7 +60,7 @@ export const courses = [
     id: 'spire',
     name: 'Chime Tower',
     type: 'Vertical',
-    description: 'Sprint straight up the tower through three gates, then crest the roof.',
+    description: 'Hold W + Shift + E to sprint up the tower and onto the roof.',
     gold: 5,
     ...route(2.8, [
       [15, 0.3, -1],

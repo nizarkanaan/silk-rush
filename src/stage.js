@@ -11,10 +11,12 @@ function sunset(scene) {
     new T.SphereGeometry(280, 48, 24),
     new T.ShaderMaterial({
       side: T.BackSide,
+      uniforms: { drift: { value: 0 } },
       depthWrite: false,
       vertexShader: `varying vec3 ray;
       void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `varying vec3 ray;
+      uniform float drift;
       float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.54);}
       float noise(vec2 uv){
         vec2 i=floor(uv), f=fract(uv); f=f*f*(3.-2.*f);
@@ -27,7 +29,7 @@ function sunset(scene) {
         float dist=length(light-d);
         vec3 sky=mix(vec3(.90,.43,.40),vec3(.47,.19,.39),smoothstep(.0,.47,h));
         sky=mix(sky,vec3(.046,.059,.21),smoothstep(.26,.87,h));
-        vec2 uv=d.xz/(h+.12)*vec2(2.,5.);
+        vec2 uv=d.xz/(h+.12)*vec2(2.,5.)+vec2(drift,0.);
         float clouds=noise(uv)*.55+noise(uv*2.3)*.27+noise(uv*5.7)*.12+noise(uv*15.)*.06;
         sky=mix(sky,vec3(1.,.54,.37),smoothstep(.48,.77,clouds)*smoothstep(.01,.27,h)*(1.-h)*.62);
         sky+=vec3(.78,.31,.055)*exp(-dist*3.) + vec3(1.,.69,.19)*exp(-dist*11.);
@@ -147,6 +149,7 @@ export async function buildStage(canvas) {
   function draw(p, rig, run, dt) {
     const cam = rig.camera
     sky.position.copy(cam.position)
+    sky.material.uniforms.drift.value += dt * 0.025
     skyline(cam)
     const rot = basis(p.facing, p.n)
     spider.root.position.copy(p.p).addScaledVector(p.n, -RADIUS + 0.012)
@@ -184,7 +187,7 @@ export async function buildStage(canvas) {
         mesh.lookAt(temp.copy(prev).addScaledVector(g.respawn.up, g.radius * 0.47))
       }
     })
-    world.update(dt)
+    world.update(dt, p.p)
     renderer.render(scene, cam)
   }
   return { boxes: world.boxes, draw, resize }

@@ -1,14 +1,36 @@
 // Short synthesized plucks. Audio starts only after user interaction.
-let ctx
+let ctx, breeze
 export function unlock() {
   if (!window.AudioContext) return
   ctx ??= new AudioContext()
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
 }
+
+// A single, quiet air layer fades in as traversal gets faster.
+export function wind(speed) {
+  if (!ctx) return
+  const amount = Math.min(1, Math.max(0, (speed - 10) / 21))
+  if (!breeze) {
+    if (!amount) return
+    const source = ctx.createBufferSource()
+    source.buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+    const data = source.buffer.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    source.loop = true
+    const filter = ctx.createBiquadFilter()
+    filter.frequency.value = 820
+    breeze = ctx.createGain()
+    breeze.gain.value = 0
+    source.connect(filter).connect(breeze).connect(ctx.destination)
+    source.start()
+  }
+  breeze.gain.setTargetAtTime(amount * 0.12, ctx.currentTime, amount ? 0.15 : 0.045)
+}
 const notes = {
   zip: [350, 1080],
   swing: [540, 330],
   jump: [320, 520],
+  bound: [260],
   error: [165, 110],
   gate: [660, 990],
   finish: [440, 660, 880, 1320],

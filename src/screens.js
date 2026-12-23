@@ -20,9 +20,10 @@ const restart = button('retry', 'reset', 'Restart')
 const controls = [
   ['W A S D', 'Crawl or steer in air'],
   ['Mouse or arrows', 'Look around'],
-  ['Shift', 'Hold to sprint'],
-  ['Space', 'Jump away or cancel zip'],
-  ['E', 'Attach nearby or detach'],
+  ['Shift', 'Sprint, vault and run off edges'],
+  ['Space', 'Jump, kick off a wall or cancel zip'],
+  ['Shift + Space', 'Hold while moving to chain jumps'],
+  ['E', 'Hold to climb · Tap to grab or detach'],
   ['Left mouse', 'Hold to swing, release to fly'],
   ['Right mouse', 'Zip to anchor or cancel'],
   ['C', 'Switch camera'],
@@ -110,7 +111,7 @@ export function show(page, run, options, previous) {
       `<div class="controls">${controls
         .map(([key, label]) => `<div><kbd>${key}</kbd>${label}</div>`)
         .join('')}</div>
-    <p>Crawl into walls to climb and keep moving to wrap around edges. A gold reticle marks a reachable anchor. Aim high to swing. If mouse capture is blocked, use the arrow keys or middle-drag to look.</p>` +
+    <p>Press Space as you hit a wall to bounce away. Hold E as you approach to climb. Aim at a gold reticle to use a web. If mouse capture is blocked, use arrows or middle-drag to look.</p>` +
         back,
     )
   if (page === 'pause')

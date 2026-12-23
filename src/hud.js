@@ -1,5 +1,6 @@
 import { $, clock } from './screens.js'
 import { icon } from './icons.js'
+import { MAX_RUN, SPRINT } from './movement.js'
 
 const reticle = $('#reticle'),
   marker = $('#marker'),
@@ -7,12 +8,17 @@ const reticle = $('#reticle'),
   timer = $('#clock')
 const countdown = $('#counter'),
   tips = $('#onboard'),
-  status = $('#status')
+  motion = $('#motion'),
+  meter = $('#status i'),
+  pace = $('#pace')
 const hints = [
   '<kbd>WASD</kbd> Crawl &nbsp; <kbd>Shift</kbd> Sprint &nbsp; <kbd>Mouse</kbd> Look',
-  'Run into walls to climb &nbsp; · &nbsp; <kbd>Space</kbd> Jump from any surface',
+  '<kbd>Space</kbd> Jump or kick off a wall &nbsp; · &nbsp; Hold <kbd>E</kbd> to climb',
+  'Hold <kbd>Shift</kbd> + <kbd>Space</kbd> while moving to chain jumps and build speed',
   'Aim high at a gold reticle &nbsp; · &nbsp; Hold <kbd>Left click</kbd> to swing',
   '<kbd>Right click</kbd> Zip to a surface &nbsp; · &nbsp; Click again to cancel',
+  'Keep sprinting through a zip to carry speed &nbsp; · &nbsp; Let go to stick the landing',
+  'Sprint to vault low obstacles &nbsp; · &nbsp; Hold <kbd>E</kbd> to wrap over roof edges',
   '<kbd>C</kbd> Switch view &nbsp; <kbd>R</kbd> Reset &nbsp; <kbd>Esc</kbd> Pause',
 ]
 let life = 0,
@@ -33,26 +39,27 @@ export function coach(i) {
   }
 }
 
+function motionLabel(p, fast) {
+  if (p.web) return p.web.kind === 'swing' ? 'Swinging' : 'Zipping'
+  if (p.wall) return p.grounded ? 'At wall' : 'Wall slide'
+  if (!p.grounded) return 'Airborne'
+  if (p.n.y === -1) return 'Ceiling'
+  if (!p.n.y) return fast ? 'Wall run' : 'Climbing'
+  return fast ? 'Sprinting' : 'Crawling'
+}
+
 export function hud(dt, rig, hit, run, remaining, locked, fallback) {
   const p = rig.player
   reticle.className = p.web ? 'fired' : hit.error ? '' : 'valid'
   feedback.hidden = (life -= dt) <= 0
   countdown.hidden = remaining <= 0
   if (remaining > 0) countdown.textContent = Math.ceil(remaining)
-  const state =
-    p.web?.kind === 'swing'
-      ? 'Swinging'
-      : p.web
-        ? 'Zipping'
-        : !p.grounded
-          ? 'Airborne'
-          : p.n.y === -1
-            ? 'Ceiling'
-            : !p.n.y
-              ? 'Climbing'
-              : 'Crawling'
-  const statusText = state + '  •  ' + (rig.first ? 'First person' : 'Third person')
-  if (status.textContent !== statusText) status.textContent = statusText
+  const speed = Math.round(p.pace)
+  const state = motionLabel(p, speed >= SPRINT)
+  const label = state + '  •  ' + (rig.first ? 'First person' : 'Third person')
+  if (motion.textContent !== label) motion.textContent = label
+  if (pace.textContent !== String(speed)) pace.textContent = speed
+  meter.style.transform = 'scaleX(' + Math.min(1, p.pace / MAX_RUN) + ')'
   let tip = ''
   if (run) {
     const g = run.course.gates[run.index]
@@ -93,6 +100,7 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback) {
     if (elapsed > 6) coach(hint)
     tip = hints[hint] ?? ''
   }
+  if (p.wall && rig.options.tips) tip = '<kbd>Space</kbd> Wall jump &nbsp; · &nbsp; <kbd>E</kbd> Climb'
   if (!locked && !fallback) tip = 'Click the city to capture the mouse &nbsp; · &nbsp; <kbd>Esc</kbd> Pause'
   if (fallback && tip === hints[0])
     tip =

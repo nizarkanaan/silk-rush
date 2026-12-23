@@ -69,7 +69,8 @@ for (const course of courses)
               jumped = true
             }
           }
-          event = tick(course.type === 'Precision' ? stop : sprint)
+          const attach = course.id === 'skyline' || course.id === 'spire'
+          event = tick(course.type === 'Precision' ? stop : { ...sprint, attach })
         }
         assert.equal(event, run.finished ? 'finish' : 'gate', `Gate at ${gate.center.toArray()}`)
         if (course.type === 'Race' && !run.finished) {

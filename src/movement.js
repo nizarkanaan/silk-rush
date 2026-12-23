@@ -5,6 +5,8 @@ import { beginWeb, swing } from './web.js'
 export const UP = new V(0, 1, 0)
 export const HOME = { position: new V(11, 18.3, 7.8), forward: new V(-0.61, 0, -0.792).normalize(), up: UP }
 export const STEP = 1 / 120
+export const SPRINT = 16
+export const MAX_RUN = 31
 
 export class Crawler {
   constructor(boxes) {
@@ -22,12 +24,19 @@ export class Crawler {
     this.web = null
     this.arrived = false
     this.grace = 0
+    this.edgeTime = 0
+    this.queuedJump = 0
+    this.wall = null
+    this.earlyKick = 0
+    this.contactTime = 0
+    this.action = null
   }
 
   // Parallel transport of the local frame preserves WASD around inside and
   // outside corners, including the transition from a vertical wall to a roof.
   align(normal, carryVelocity = true) {
     if (normal.equals(this.n)) return
+    this.wall = null
     const q =
       this.n.dot(normal) < -0.999
         ? new Quaternion().setFromAxisAngle(this.forward, Math.PI)
@@ -41,28 +50,57 @@ export class Crawler {
   detach() {
     this.grounded = false
     this.web = null
+    this.wall = null
+    this.earlyKick = this.queuedJump = this.edgeTime = 0
+    this.launchNormal = this.n.clone()
     this.grace = 0.18
     this.align(UP, false)
   }
 
   jump() {
-    if (!this.grounded && !this.web) return false
-    if (this.grounded) {
+    if (this.wall) {
+      const { normal, impact } = this.wall
+      // Keep the lateral component and reflect the incoming run away from
+      // the wall. Only the spider turns. The player's aim stays put.
+      this.v.y = 0
+      this.v.projectOnPlane(normal).addScaledVector(normal, Math.max(14, impact))
+      this.v.clampLength(0, MAX_RUN)
+      this.v.y = 15
+      this.detach()
+      this.launchNormal = normal
+      return true
+    }
+    if (!this.grounded && !this.web && this.edgeTime <= 0) {
+      this.queuedJump = 0.16
+      return false
+    }
+    const fromFloor = this.grounded && this.n.y === 1
+    if (!this.web) {
+      // A late press after a running takeoff has the same arc as a normal jump.
+      if (!this.grounded) this.v.y = 0
       this.v.addScaledVector(this.n, 12)
       if (!this.n.y) this.v.y += 5
     } else {
-      this.v.clampLength(0, 28)
+      this.v.clampLength(0, MAX_RUN)
       this.v.y += 4
     }
     this.detach()
+    if (fromFloor) this.earlyKick = 0.15
     return true
   }
 
   toggle() {
     if (this.web) {
       this.web = null
-      this.v.clampLength(0, 23)
+      this.v.clampLength(0, MAX_RUN)
       return 'Web released'
+    }
+    if (this.wall) {
+      const grab = cast(this.boxes, this.p, this.wall.normal.clone().negate(), 1.35, RADIUS)
+      if (grab) {
+        this.land(grab)
+        return 'Attached'
+      }
     }
     if (this.grounded) {
       this.v.addScaledVector(this.n, 4)
@@ -86,17 +124,63 @@ export class Crawler {
     return beginWeb(this, kind, hit)
   }
 
-  land(hit) {
+  land(hit, input) {
+    this.wall = null
+    this.earlyKick = 0
+    const running = input?.sprint && (input.x || input.y)
+    const zip = this.web?.kind === 'zip'
+    const speed = this.v.length()
     this.p.copy(hit.point)
     this.align(hit.normal, false)
-    this.v.projectOnPlane(this.n).clampLength(0, 18)
+    this.v.projectOnPlane(this.n)
+    if (running) {
+      // Roll part of an impact into the next stride. In particular, a head-on
+      // wall catch should lead straight into a climb instead of killing speed.
+      const carry = zip ? Math.max(21, this.web.entrySpeed) : Math.max(this.v.length(), speed * 0.87)
+      this.v.copy(this.direction(input)).multiplyScalar(Math.min(MAX_RUN, carry))
+    } else if (zip) this.v.set(0, 0, 0)
+    else this.v.clampLength(0, MAX_RUN)
+    if (speed > 8) this.action = 'land'
     this.web = null
     this.grounded = true
+    this.contactTime = this.edgeTime = 0
     this.grace = 0
   }
 
-  crawl(wish, speed, dt) {
-    const acceleration = wish.lengthSq() ? 79 : 95
+  // Keep the camera upright and sweep the unused part of the tick along
+  // the wall so glancing hits slide.
+  slide(hit, dt, input) {
+    const { normal } = hit
+    const remaining = Math.max(0, dt - hit.distance / this.v.length())
+    this.p.copy(hit.point)
+    this.web = null
+    const previous = this.wall?.normal.equals(normal) ? this.wall.impact : 0
+    this.wall = { normal, time: 0.23, impact: Math.max(previous, -this.v.dot(normal)) }
+    this.v.projectOnPlane(normal)
+    if (this.queuedJump > 0 || this.earlyKick > 0) {
+      this.jump()
+      this.action = 'kick'
+      return
+    }
+    this.v.y = Math.max(-8, this.v.y)
+    if (!this.v.lengthSq() || !remaining) return
+    const dir = this.v.clone().normalize()
+    const next = cast(this.boxes, this.p, dir, remaining * this.v.length() + 1e-7, RADIUS)
+    if (next) {
+      this.p.copy(next.point)
+      if (next.normal.y === 1) this.land(next, input)
+      else this.v.projectOnPlane(next.normal)
+    } else this.p.addScaledVector(this.v, remaining)
+    if (this.grounded && !support(this.boxes, this.p, this.n)) this.detach()
+  }
+
+  crawl(wish, input, dt) {
+    const { sprint } = input
+    const pace = this.v.length()
+    const running = sprint && this.v.dot(wish) > 0
+    // Keep earned speed around bends. Releasing movement or reversing brakes.
+    const speed = sprint ? Math.max(SPRINT, running ? pace - dt * 0.8 : 0) : 7.5
+    const acceleration = wish.lengthSq() ? 79 : 130
     this.v.add(
       wish
         .clone()
@@ -108,14 +192,37 @@ export class Crawler {
     const old = support(this.boxes, this.p, this.n)
     const dir = this.v.clone().normalize()
     const distance = this.v.length() * dt
-    const hit = cast(this.boxes, this.p, dir, distance + 1e-7, RADIUS)
-    if (hit) {
+    const parkour = running && pace >= 12 && this.n.y === 1
+    const hit = cast(this.boxes, this.p, dir, parkour ? pace * 0.24 : distance + 1e-7, RADIUS)
+    // Start an actual short jump in front of low obstacles, never teleport
+    // across them. Grip input allows deliberate climbs even on low obstacles.
+    if (
+      parkour &&
+      !input.attach &&
+      hit &&
+      hit.distance > pace * 0.19 &&
+      hit.box.max.y + RADIUS - this.p.y <= 1.7 &&
+      !cast(this.boxes, this.p, UP, 2.5, RADIUS)
+    ) {
+      this.detach()
+      this.v.y = 11
+      this.action = 'vault'
+      return this.fly(wish, dt, input)
+    }
+    if (hit && hit.distance <= distance + 1e-7) {
+      if (this.n.y === 1 && !hit.normal.y && !input.attach) return this.slide(hit, dt, input)
+      this.wall = null
       this.p.copy(hit.point)
       this.align(hit.normal)
       return
     }
     this.p.addScaledVector(this.v, dt)
     if (support(this.boxes, this.p, this.n)) return
+    if (this.n.y === 1 && !input.attach) {
+      this.detach()
+      this.edgeTime = 0.15
+      return
+    }
     if (old) {
       // At a vertex two coordinates can leave the face in the same tick.
       // Fold onto the first crossed face and bias inside its finite bounds.
@@ -132,6 +239,10 @@ export class Crawler {
       }
       if (first) {
         const { k, s, edge } = first
+        // Sprint past the side of a post instead of orbiting it several times
+        // a second. Slow crawling still wraps around every face.
+        if (running && !this.n.y && k !== 'y' && old.max.x - old.min.x < 2 && old.max.z - old.min.z < 2)
+          return this.detach()
         this.p.addScaledVector(this.v, -remaining)
         for (const a of AXES) {
           if (a !== k && !this.n[a])
@@ -150,13 +261,14 @@ export class Crawler {
         const normal = new V()
         normal[k] = s
         this.align(normal)
+        this.contactTime = 0
         return
       }
     }
     this.detach()
   }
 
-  fly(wish, dt) {
+  fly(wish, dt, input) {
     const zip = this.web?.kind === 'zip'
     let distance
     if (zip) {
@@ -166,10 +278,23 @@ export class Crawler {
     } else if (this.web) swing(this, wish, dt)
     else {
       this.v.y = Math.max(-42, this.v.y - 25 * dt)
+      // Give the kick time to separate from the wall even with W held.
+      if (this.grace > 0 && !this.launchNormal.y && wish.dot(this.launchNormal) < -0.1)
+        wish.set(0, 0, 0)
       const horizontal = new V(this.v.x, 0, this.v.z)
-      if (horizontal.dot(wish) < 18) this.v.addScaledVector(wish, 22 * dt)
-      this.v.x *= 1 - 0.16 * dt
-      this.v.z *= 1 - 0.16 * dt
+      const speed = horizontal.length()
+      if (input.sprint && wish.lengthSq()) {
+        // Steer the existing velocity rather than adding speed by strafing.
+        const next = Math.min(MAX_RUN, speed + (speed < SPRINT ? 30 : 3.6) * dt)
+        if (speed && horizontal.dot(wish) > 0) {
+          horizontal.lerp(wish.clone().multiplyScalar(speed), 3.7 * dt).setLength(next)
+        } else horizontal.addScaledVector(wish, 30 * dt).clampLength(0, next)
+      } else {
+        if (horizontal.dot(wish) < 18) horizontal.addScaledVector(wish, 22 * dt)
+        horizontal.multiplyScalar(1 - 0.08 * dt)
+      }
+      this.v.x = horizontal.x
+      this.v.z = horizontal.z
     }
     const travel = this.v.length() * dt
     const hit = cast(this.boxes, this.p, this.v.clone().normalize(), travel + 1e-7, RADIUS)
@@ -177,33 +302,59 @@ export class Crawler {
       this.p.copy(hit.point)
       if (zip) {
         this.arrived = hit.point.distanceTo(this.web.target) < 0.4
-        this.v.set(0, 0, 0)
-      } else if (this.grace > 0 && hit.normal.y !== 1) {
+      } else if (!hit.normal.y && !input.attach) {
+        return this.slide(hit, dt, input)
+      } else if (hit.normal.y === -1 && !input.attach) {
+        this.v.y = 0
+        this.web = null
+        return
+      } else if (this.grace > 0 && hit.normal.y !== 1 && hit.normal.equals(this.launchNormal)) {
         this.v.projectOnPlane(hit.normal)
         return
       }
-      this.land(hit)
+      this.land(hit, input)
     } else if (zip && distance <= travel + 1e-5) {
       this.arrived = true
-      this.v.set(0, 0, 0)
-      this.land({ point: this.web.target, normal: this.web.normal })
+      this.land({ point: this.web.target, normal: this.web.normal }, input)
     } else this.p.addScaledVector(this.v, dt)
   }
 
-  step(dt, input) {
-    this.arrived = false
-    this.grace -= dt
-    const wish = this.forward
+  direction(input) {
+    return this.forward
       .clone()
       .multiplyScalar(input.y)
       .addScaledVector(new V().crossVectors(this.forward, this.n), input.x)
       .normalize()
-    if (this.grounded) this.crawl(wish, input.sprint ? 16 : 7.5, dt)
-    else this.fly(wish, dt)
+  }
+
+  step(dt, input) {
+    this.action = null
+    this.arrived = false
+    this.grace -= dt
+    this.earlyKick -= dt
+    if (this.wall && (this.wall.time -= dt) <= 0) this.wall = null
+    this.edgeTime -= dt
+    this.queuedJump -= dt
+    this.contactTime += dt
+    const repeat =
+      input.jump && input.sprint && (input.x || input.y) && this.n.y === 1 && this.contactTime > 0.1
+    if (this.grounded && (repeat || this.queuedJump > 0)) {
+      this.jump()
+      this.action = 'jump'
+    }
+    const wish = this.direction(input)
+    if (this.grounded) this.crawl(wish, input, dt)
+    else this.fly(wish, dt, input)
     if (this.v.lengthSq() > 0.1) {
       const direction = this.v.clone().projectOnPlane(this.n)
       if (direction.lengthSq() > 0.05) this.facing.copy(direction.normalize())
     }
+    return this.action
+  }
+
+  // Keep the meter steady through a jump's arc. Falling alone earns no pace.
+  get pace() {
+    return this.grounded || this.web ? this.v.length() : Math.hypot(this.v.x, this.v.z)
   }
 
   get outside() {

@@ -68,7 +68,7 @@ export async function createSpider() {
     zip = 0
   function animate(dt, speed, grounded, webKind) {
     clock += dt
-    const pace = Math.min(5.6, speed * 1.85 + 0.45)
+    const pace = Math.min(7.5, speed * 0.21 + 2.8)
     walk = MathUtils.damp(walk, grounded ? Math.min(speed, 1) : 0, 22, dt)
     flight = MathUtils.damp(flight, grounded ? 0 : 1, 17, dt)
     silk = MathUtils.damp(silk, webKind ? 1 : 0, 14, dt)
@@ -76,7 +76,11 @@ export async function createSpider() {
     phase = (phase + pace * walk * dt) % 1
     for (const pose of legs) pose(phase, walk, flight, silk, zip)
     mantle.position.y =
-      restHeight + Math.sin(clock * 3.6) * 0.005 + Math.sin(phase * TAU * 2) * walk * 0.012 + flight * 0.026
+      restHeight +
+      Math.sin(clock * 3.6) * 0.005 +
+      Math.sin(phase * TAU * 2) * walk * 0.012 +
+      flight * 0.026 -
+      (grounded ? flight * 0.075 : 0)
     mantle.rotation.x = Math.sin(clock * 2.8) * 0.017 + flight * (0.15 - silk * 0.225)
     mantle.rotation.z = Math.sin(phase * TAU) * walk * 0.044
   }

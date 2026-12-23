@@ -1,6 +1,6 @@
 import { MathUtils as M, Matrix4, Quaternion, PerspectiveCamera, Vector3 as V } from 'three'
 import { cast } from './collision.js'
-import { UP } from './movement.js'
+import { MAX_RUN, UP } from './movement.js'
 
 export function basis(forward, up) {
   return new Quaternion().setFromRotationMatrix(
@@ -26,6 +26,7 @@ export class Orbit {
     this.pitch = pitch
     this.distance = this.first ? 0 : 3.35
     this.blend = this.first ? 0 : 1
+    this.widen = 0
     this.update(1)
   }
 
@@ -77,7 +78,9 @@ export class Orbit {
     const end = cast(p.boxes, p.p, line.clone().normalize(), line.length(), 0.09)
     if (end) camera.position.copy(end.point)
     this.showBody = this.blend > 0.21 && camera.position.distanceToSquared(p.p) > 2.95
-    camera.fov = 76 - 6 * this.blend + (this.options.reduceTilt ? 0 : Math.min(4, p.v.length() * 0.14))
+    const rush = this.options.reduceTilt ? 0 : M.smoothstep(p.pace, 6, MAX_RUN)
+    this.widen = M.damp(this.widen, rush, 6, dt)
+    camera.fov = 76 - 6 * this.blend + this.widen * (4 + 3 * this.blend)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
   }

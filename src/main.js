@@ -6,7 +6,7 @@ import { aimWeb } from './web.js'
 import { courses, Run } from './courses.js'
 import { $, show, tools } from './screens.js'
 import { coach, hud, notify, resetHints } from './hud.js'
-import { sound, unlock } from './sound.js'
+import { sound, unlock, wind } from './sound.js'
 
 const options = { sensitivity: 1, sound: true, reduceTilt: false, tips: true }
 const prefsKey = 'silk-rush.options.v1'
@@ -42,6 +42,7 @@ function change(name) {
   if (name === 'home') run = null
   page = name
   if (!active()) {
+    wind(0)
     keys.clear()
     if (document.pointerLockElement) document.exitPointerLock()
   }
@@ -194,7 +195,7 @@ canvas.addEventListener('mousedown', (e) => {
     return
   }
   playSound(kind)
-  coach(kind === 'swing' ? 2 : 3)
+  coach(kind === 'swing' ? 3 : 4)
 })
 document.addEventListener('mouseup', (e) => {
   if (!e.button && p?.web?.kind === 'swing') p.web = null
@@ -215,14 +216,17 @@ document.addEventListener('keydown', (e) => {
   keys.add(key)
   if (key === 'KeyC') {
     rig.first = !rig.first
-    coach(4)
+    coach(7)
   }
   if (page === 'countdown') return
   if (key === 'KeyR') {
     reset()
-    notify(run ? 'Checkpoint reset' : 'Back on the rooftop')
+    notify(run ? 'Checkpoint reset' : 'Back on the rooftop', 0.75)
   }
-  if (key === 'KeyE') notify(p.toggle())
+  if (key === 'KeyE') {
+    const approaching = ['KeyW', 'KeyS', 'KeyA', 'KeyD'].some((k) => keys.has(k))
+    if (p.wall || p.web || !approaching || p.n.y !== 1) notify(p.toggle())
+  }
   if (key === 'Space' && p.jump()) {
     playSound('jump')
     coach(1)
@@ -250,7 +254,10 @@ function step() {
   const y = down('KeyW') - down('KeyS')
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight')
   if (sprint && (x || y)) coach(0)
-  p.step(STEP, { x, y, sprint })
+  if (sprint && keys.has('Space') && (x || y)) coach(2)
+  const action = p.step(STEP, { x, y, sprint, jump: keys.has('Space'), attach: keys.has('KeyE') })
+  if (action === 'kick') playSound('jump')
+  if (action === 'jump' || action === 'vault') playSound('bound')
   if (p.outside) {
     reset()
     notify('City edge · Returned to safety')
@@ -274,6 +281,7 @@ function refreshAim() {
 }
 function draw(dt) {
   refreshAim()
+  wind(options.sound ? p.pace : 0)
   hud(dt, rig, aim, run, remaining, locked, fallback)
   stage.draw(p, rig, run, dt)
 }
@@ -312,9 +320,12 @@ window.render_game_to_text = () =>
     player: p && {
       position: coords(p.p),
       velocity: coords(p.v),
+      speed: +p.v.length().toFixed(2),
+      pace: +p.pace.toFixed(2),
       normal: coords(p.n),
       forward: coords(p.forward),
       grounded: p.grounded,
+      wall: coords(p.wall?.normal) ?? null,
       web: p.web?.kind ?? null,
       anchor: coords(p.web?.point),
     },
