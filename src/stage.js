@@ -174,17 +174,21 @@ export async function buildStage(canvas) {
     }
     silk.visible = anchor.visible = !!p.web
     if (p.web) {
-      const point = p.web.point
-      anchor.position.copy(point)
-      const from = p.p.clone()
-      if (!rig.showBody)
-        from
-          .copy(cam.position)
-          .addScaledVector(rig.look, 0.2)
-          .add(new T.Vector3(0.18, -0.18, 0).applyQuaternion(cam.quaternion))
-      silk.position.lerpVectors(from, point, 0.5)
-      silk.scale.y = temp.subVectors(point, from).length()
-      silk.quaternion.setFromUnitVectors(yAxis, temp.normalize())
+      const { from, extension } = spider.thread
+      anchor.position.lerpVectors(from, p.web.point, extension)
+      anchor.scale.setScalar(0.23 + extension * 0.77)
+      anchor.visible = rig.showBody || extension > 0.2
+      const length = temp.subVectors(anchor.position, from).length()
+      temp.normalize()
+      // When the body fades out in first person, continue the same line
+      // through the spinnerets to the near plane so it has no floating end.
+      const first = 1 - T.MathUtils.smoothstep(rig.blend, 0, 0.21)
+      const extra = first * 0.65
+      const width = T.MathUtils.lerp(0.8, 0.105, first)
+      silk.position.lerpVectors(from, anchor.position, 0.5).addScaledVector(temp, -extra * 0.5)
+      silk.visible = length > 0.001
+      silk.scale.set(width, length + extra, width)
+      silk.quaternion.setFromUnitVectors(yAxis, temp)
     }
     gates.forEach((mesh, i) => {
       const g = run?.course.gates[run.index + i]

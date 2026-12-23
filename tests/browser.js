@@ -63,6 +63,15 @@ async function explore() {
   await wait(350)
   assert.equal((await state()).player.web, 'swing')
   await shot('swing')
+  const line = (await state()).player.anchor
+  for (const first of [true, false]) {
+    await key('c')
+    await wait(240)
+    const s = await state()
+    assert.equal(s.camera.first, first)
+    assert.deepEqual(s.player.anchor, line)
+    if (first) await shot('swing-first')
+  }
   await page.mouse.up()
   assert.equal((await state()).player.web, null)
   assert.ok(!(await state()).player.grounded)

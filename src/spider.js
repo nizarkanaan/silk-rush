@@ -3,6 +3,7 @@ import { MathUtils, Quaternion, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { basis } from './camera.js'
 import { cast, RADIUS } from './collision.js'
+import { silkMotion } from './silk.js'
 
 const UP = new Vector3(0, 1, 0)
 const RIGHT = new Vector3(1, 0, 0)
@@ -44,23 +45,32 @@ function legDriver(root, side, index) {
   const offset = ((index + (side < 0 ? 1 : 0)) % 2) * 0.5 + index * 0.036
   const front = [1, 0.55, -0.38, -1][index]
 
-  return ({ phase, walk, flight, silk, zip, brace, kickSide, age, tuck, fall, planes }) => {
+  return ({ phase, clock, walk, flight, thread, brace, kickSide, age, tuck, fall, planes }) => {
     const cycle = (phase + offset) % 1
     const lift = Math.max(0, Math.sin(cycle * TAU)) * walk
     const stride = Math.cos(cycle * TAU) * walk
-    const reach = index === 0 ? 1 : index === 1 ? 0.5 : -0.35
     // The front legs lead out of a jump. On a glancing kick the legs
     // nearest the wall drive through a longer stroke, mirrored on either side.
     const inside = Math.max(0, -side * kickSide)
     const stroke = age - 0.012 * index - inside * 0.027
     const push = smoothstep(stroke, 0, 0.055) * (1 - smoothstep(stroke, 0.055, 0.21))
     span.copy(rest)
-    span.x += side * (0.042 * lift - flight * (0.075 + silk * 0.055 + zip * 0.085))
-    span.z += stride * 0.104 - reach * flight * (0.054 + silk * 0.045 + zip * 0.092)
-    span.y += 0.104 * lift + flight * (0.12 + silk * 0.07 * reach)
+    span.x += side * (0.042 * lift - flight * 0.075)
+    span.z += stride * 0.104 - Math.max(-0.35, front) * flight * 0.054
+    span.y += 0.104 * lift + flight * 0.12
     span.x += side * (0.055 * brace - 0.085 * tuck + 0.06 * fall + 0.065 * push)
     span.z += front * (0.13 * tuck - 0.1 * push - 0.035 * fall)
     span.y += 0.05 * tuck - 0.085 * fall + push * (0.13 * front - 0.19 * inside - 0.045)
+
+    // The front legs reach across the swing while the rear pairs trail.
+    // Draw in on the cast, then open against the load as the rope tightens.
+    const { weight, zip, pull, flick, rise } = thread
+    const ripple = Math.sin(clock * 6 - index * 0.93 + side * 0.85)
+    span.x += weight * (side * (0.09 * pull - 0.13 * flick + 0.025 * ripple) + thread.side * front * 0.17)
+    span.y += weight * (rise * front * 0.16 - 0.09 * pull + 0.085 * flick + 0.042 * ripple)
+    span.z += weight * (0.095 * flick - 0.06 * pull + 0.035 * ripple) * front
+    span.x -= side * zip * 0.17
+    span.z -= zip * 0.13
 
     // Clip toe targets to the real wall and floor in the animated body's
     // local frame. The knees can fold against a wall while the feet stay put.
@@ -92,6 +102,7 @@ export async function createSpider() {
 
 export function rigSpider(root) {
   const mantle = root.getObjectByName('Mantle')
+  const silk = silkMotion(root)
   const restHeight = mantle.position.y
   const legs = [-1, 1].flatMap((side) => [0, 1, 2, 3].map((i) => legDriver(root, side, i)))
   root.traverse((object) => {
@@ -104,9 +115,7 @@ export function rigSpider(root) {
   let phase = 0,
     clock = 0,
     walk = 0,
-    flight = 0,
-    silk = 0,
-    zip = 0
+    flight = 0
   function animate(dt, p) {
     clock += dt
     const { grounded, v, n, facing } = p
@@ -132,7 +141,7 @@ export function rigSpider(root) {
     const floor =
       grounded && n.y === 1
         ? { normal: UP, point: p.p, distance: 0 }
-        : normal || fall
+        : normal || fall || webKind
           ? cast(p.boxes, p.p, UP.clone().negate(), 0.65, RADIUS)
           : null
     if (normal) {
@@ -142,13 +151,25 @@ export function rigSpider(root) {
       const bank = floor ? 0.5 + 0.5 * smoothstep(floor.distance, 0, 0.65) : 1
       target.slerp(basis(along, normal), (kick ? spring : brace) * bank)
     }
-    root.quaternion.slerp(target, 1 - Math.exp(-dt * (wall ? 56 : 30)))
+    silk.turn(p, target, dt)
+    // Limit the speed of a full about-face on cast or release.
+    if (webKind || (silk.pose.weight > 0.15 && !wall && !grounded)) {
+      const turn = dt * (webKind ? silk.pose.castRate : 1)
+      const angle = root.quaternion.angleTo(target)
+      root.quaternion.rotateTowards(target, Math.min(22 * turn, angle * (1 - Math.exp(-22 * turn))))
+    } else root.quaternion.slerp(target, 1 - Math.exp(-dt * (wall ? 56 : 30)))
     localUp.copy(UP).applyQuaternion(root.quaternion)
     root.position.copy(p.p).addScaledVector(localUp, -FOOT_HEIGHT)
     inverse.copy(root.quaternion).invert()
     const planes = []
     const behind = kick && age < 0.05 && cast(p.boxes, p.p, normal.clone().negate(), 0.65, RADIUS)
-    for (const hit of [wall || behind, floor]) {
+    // The animated abdomen reaches farther than the collision radius.
+    // Keep the silk outlet and rear legs in front of a close anchor.
+    const anchor = p.web?.target
+    const arrival = anchor &&
+      anchor.distanceToSquared(p.p) < 1.44 &&
+      !(floor && p.web.normal.y === 1) && { point: anchor, normal: p.web.normal }
+    for (const hit of [wall || behind, floor, arrival]) {
       if (!hit) continue
       const axis = hit.normal
       const gap = axis.dot(p.p) - axis.dot(hit.point)
@@ -166,10 +187,8 @@ export function rigSpider(root) {
     const pace = Math.min(7.5, speed * 0.21 + 2.8)
     walk = MathUtils.damp(walk, Math.min(speed, 1) * (grounded ? 1 : 0.52 * brace), 22, dt)
     flight = MathUtils.damp(flight, grounded ? 0 : 1 - brace, wall ? 42 : 17, dt)
-    silk = MathUtils.damp(silk, webKind ? 1 : 0, 14, dt)
-    zip = MathUtils.damp(zip, webKind === 'zip' ? 1 : 0, 22, dt)
     phase = (phase + pace * walk * dt) % 1
-    const motion = { phase, walk, flight, silk, zip, brace, kickSide, age, tuck, fall, planes }
+    const motion = { phase, clock, walk, flight, thread: silk.pose, brace, kickSide, age, tuck, fall, planes }
     for (const pose of legs) pose(motion)
     mantle.position.y =
       restHeight +
@@ -178,10 +197,12 @@ export function rigSpider(root) {
       flight * 0.026 -
       brace * 0.022 -
       (grounded ? flight * 0.07 : 0)
-    mantle.rotation.x = Math.sin(clock * 2.8) * 0.017 + flight * (0.07 - silk * 0.145) + 0.1 * spring
+    mantle.rotation.x =
+      Math.sin(clock * 2.8) * 0.017 + flight * (0.07 - silk.pose.weight * 0.145) + 0.1 * spring
     mantle.rotation.z = Math.sin(phase * TAU) * walk * 0.044 - kickSide * (brace * 0.1 + spring * 0.18)
+    silk.aimAbdomen(dt)
     if (grounded) return n
     if (wall && wall.distance < 0.015) return wall.normal
   }
-  return { root, animate }
+  return { root, animate, thread: silk.pose }
 }

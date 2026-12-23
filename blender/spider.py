@@ -157,8 +157,8 @@ def carapace(part, center, scale, strip, head=False):
         part.tuft(p, normal, direction, rng.uniform(.008, .020), tint)
 
 
-body, lenses, reflections = Part(), Part(), Part()
-carapace(body, (0, -.163, .264), (.232, .292, .215), [
+abdomen, body, lenses, reflections = Part(), Part(), Part(), Part()
+carapace(abdomen, (0, -.163, .264), (.232, .292, .215), [
     (-1.567, DARK), (-1.35, INK), (-1.14, INK), (-.95, BLUE),
     (-.85, INK), (-.841, ORANGE), (-.78, GOLD), (-.65, SUN), (-.63, INK),
     (-.49, INK), (-.32, INK), (-.315, GOLD), (-.25, GOLD), (-.04, SUN), (-.03, INK),
@@ -169,6 +169,7 @@ carapace(body, (0, .184, .238), (.215, .204, .194), [
     (-.32, INK), (-.12, BLUE), (.08, BLUE), (.085, GOLD), (.18, SUN), (.24, GOLD),
     (.25, INK), (.43, INK), (.61, INK), (.88, INK), (1.11, DARK), (1.34, DARK),
     (1.567, DARK)], True)
+silk_tip = Vector((0, -.480, .160))
 for side in [-1, 1]:
     # Four pairs of eyes and a warm rim below the two largest lenses.
     for x, y, z, r in [(.091, .356, .258, .087), (.175, .307, .326, .038),
@@ -189,12 +190,26 @@ for side in [-1, 1]:
     for _ in range(55):
         normal = Vector((rng.uniform(-1, 1), rng.random(), rng.uniform(-1, 1))).normalized()
         body.tuft(palp + normal * .042, normal, -Z, rng.uniform(.016, .029), FLUFF)
-    body.oval((side * .037, -.421, .18), (.026, .044, .023), DARK)
+
+    # Paired spinnerets taper inward below the rear of the striped abdomen.
+    # Their tips meet the same outgoing strand, centred on the silk marker.
+    abdomen.limb((side * .036, -.393, .196), silk_tip + X * (side * .014),
+                 [(0, .025, DARK), (.28, .030, BLUE), (.50, .023, INK),
+                  (.60, .018, DARK), (.69, .019, EDGE), (.88, .016, BLUE),
+                  (.95, .014, GOLD), (1, .013, CREAM)], n=12, curve=-.005*Z)
 
 origin = Vector((0, 0, .235))
 thorax = body.finalize('Mantle', origin)
 lenses.finalize('Lenses', origin, thorax, LENS)
 reflections.finalize('Catchlights', origin, thorax, GLEAM)
+waist = Vector((0, .052, .245))
+rear = abdomen.finalize('Abdomen', waist, thorax)
+outlet = bpy.data.objects.new('SilkOrigin', None)
+bpy.context.collection.objects.link(outlet)
+outlet.empty_display_type = 'PLAIN_AXES'
+outlet.empty_display_size = .024
+outlet.parent = rear
+outlet.location = silk_tip - waist
 
 # Rest locations in the XY plane. Build knees in a vertical plane through each
 # hip and ankle so the runtime can solve the two moving links analytically.
@@ -247,8 +262,13 @@ for screen in bpy.data.screens:
             v.region_3d.view_location = (0, 0, .225)
             v.region_3d.view_rotation = Vector((-.5, -1.0, -.55)).to_track_quat('-Z', 'Y')
             v.shading.color_type = 'VERTEX'
+        # Clear Blender's initial file browser path, including trailing bytes.
+        for space in area.spaces:
+            if space.type == 'FILE_BROWSER' and space.params:
+                space.params.directory = b'/' * len(space.params.directory)
+                space.params.directory = b'//'
 
-bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'blender/spider.blend'), compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'blender/spider.blend'), compress=False)
 bpy.ops.export_scene.gltf(
     filepath=str(ROOT / 'public/models/spider.glb'),
     export_format='GLB', export_animations=False, export_yup=True,

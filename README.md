@@ -21,6 +21,8 @@ Select **Open World** for untimed practice. From the starting roof, sprint forwa
 
 For a long swing, approach a roof edge at speed. Aim high and slightly to one side, hold the left mouse button, steer into the arc and release to carry your speed. The web reels in while you swing. A **gold reticle** means the spider has a clear shot within 56 game metres. White means no valid shot. A mint reticle shows an active web. The sky, water and distant skyline are scenery.
 
+In third person, rotate the camera to the side during a swing to see the thread leave the spinnerets under the rear of the abdomen. The spider turns toward the line, banks as you steer and spreads its legs at the bottom of the arc. Its body rotates independently of your aim. The long-range cast is a game mechanic.
+
 | Input | Action |
 | --- | --- |
 | W A S D | Crawl relative to the camera or steer in the air |
@@ -123,6 +125,7 @@ npm run test:browser
 For the last command, leave `npm run dev` running in another terminal or set `GAME_URL` to the preview URL or absolute file URL of the standalone game. The browser suite uses an isolated profile and writes screenshots to `output/browser/`. The `?manual` URL parameter freezes the normal animation clock for scripted input. The tests use `window.advanceTime(ms)` to step the same simulation and `window.render_game_to_text()` to inspect it.
 
 - `movement.js`, `collision.js` and `web.js` run fixed 120 Hz physics with swept collision volumes, a moving surface frame and unilateral rope tension. The camera uses separate clearance sweeps in `camera.js`.
+- `silk.js` aims the articulated abdomen and tracks the `SilkOrigin` marker on the Blender rig. The visible thread follows that marker during swings and zips. Physics uses the body's collision center so the casting animation adds no input delay or extra force. In first person the line extends through the hidden marker toward the camera.
 - `stage.js`, `world.js`, `horizon.js` and `spider.js` render the scene. The engine batches architecture, instances repeated modules, caches a static shadow map and uses a contact shadow under the moving spider. `pigeons.js` animates the rooftop birds in one instanced draw.
 - `lighting.js` integrates sunlight through the shadow map, computes screen-space ambient occlusion and estimates one bounce of diffuse light from nearby visible surfaces. It uses half-resolution air and shading buffers, quarter-resolution bloom, and an original 24³ color grading lookup table. The final pass also traces wet street reflections.
 - `surfaces.js` generates normal, roughness and metallic maps, painted wear, wet patches and close-range relief. `breeze.js` drives particles and tree motion on the GPU. `reflections.js` uses a 448 × 256 planar reflection near visible water, capped at 24 updates per second in motion and four when still.
