@@ -1,12 +1,16 @@
 # Silk Rush
 
-Play a gold-striped jumping spider in a sunset city. Climb Chime Tower, race across rooftops, swing between bridge towers or zip over the water from a cargo crane.
+Play a gold-striped jumping spider in a city of sunlit rooftops and neon nights. Climb Chime Tower, race across rooftops, swing between bridge towers or zip over the water from a cargo crane.
 
 ## Play
 
-**[Play Silk Rush in your browser](https://nizarkanaan.github.io/silk-rush/)** · [Today's challenge](https://nizarkanaan.github.io/silk-rush/?race=daily) · [High Tide](https://nizarkanaan.github.io/silk-rush/?race=tide-peak)
+**[Play Silk Rush in your browser](https://nizarkanaan.github.io/silk-rush/)** · [Today's challenge](https://nizarkanaan.github.io/silk-rush/?race=daily) · [High Tide](https://nizarkanaan.github.io/silk-rush/?race=tide-peak) · [Night Flight](https://nizarkanaan.github.io/silk-rush/?race=flight)
 
 **[Download Silk Rush.html](https://github.com/nizarkanaan/silk-rush/raw/refs/heads/main/dist/Silk%20Rush.html)** and open it in a desktop browser with WebGL 2. If you cloned the repository, open `dist/Silk Rush.html` directly. This single file contains the game, models, artwork and fonts. It works offline. If you have only the source files, build it with the commands below.
+
+**For your first flight**, choose Open World, press **N** for moonlight and **M** for the map. Select **Glide from beacon**. Run forward off the roof with **Shift + W**, then hold **V**. Steer with WASD or hold W and turn the camera. Keep V held, press **X** to dive and release X to trade the drop for speed. Release V to fall, or fire a web to fold the wings. From a jump, the wings open as you start to descend.
+
+**To start a rescue**, enter Open World and hold **right mouse** without moving your aim until the spider grips the opposite wall. Release the button, then hold **Shift + W** to climb past the lip and pick up Pip. Visit all five districts to bring the spiderlings home.
 
 Select **Open World** for untimed practice. From the starting roof, sprint forward with **W + Shift**, jump near the edge, then tap **Space** again as you reach the building across the street. You'll kick up and away while keeping your aim level.
 
@@ -33,7 +37,7 @@ In third person, rotate the camera to the side during a swing to see the thread 
 - **Slingshot** by aiming at a broad surface from a roof, street or wall. Hold **Q** to brace and draw two strands. Release for a short launch or wait 0.7 seconds for full power. Press **E** to cancel.
 - **Dive** with **X** or **Ctrl** in the air with no web attached. After dropping a couple of metres, fire a swing to turn some of that fall into forward speed. On Mac, **X** avoids Control-click.
 
-All three moves work in timed courses too. In **Open World**, link different moves within 3.5 seconds to build a **combo** up to **8×**. Fast rooftop landings, vaults and close passes also count. Check the pause menu for your best score.
+These moves also work in the original timed courses. Wings are available in Open World and Night Flight, keeping existing race times comparable. In **Open World**, link different moves within 3.5 seconds to build a **combo** up to **8×**. Fast rooftop landings, vaults and close passes also count. Check the pause menu for your best score.
 
 Chase **16 gold moths** across the five districts. Get close to catch one for 250 points before the multiplier. They dart away when approached and return 12 seconds after a catch. The tally lasts for the current Open World session. Your best combo is saved locally.
 
@@ -51,6 +55,8 @@ Chase **16 gold moths** across the five districts. Get close to catch one for 25
 | Right mouse | Hold to zip. Release to coast or hold through arrival to attach |
 | Q | Hold on a surface to charge the slingshot. Release to launch or press E to cancel |
 | X or Ctrl | Hold in the air to dive |
+| V | Hold to glide in Open World. A dive, web or landing folds the wings |
+| N | Fade between sunset and moonlight. Night Flight always runs at night |
 | C | Switch between first and third person |
 | M | Open or close the city map in Open World |
 | R | Return to the selected district's starting roof or the last cleared checkpoint |
@@ -62,6 +68,8 @@ Starting a game or accepting a challenge requests fullscreen and mouse capture. 
 
 If the browser declines mouse capture, **middle-drag** or use the **arrow keys** to look. Left and right clicks still operate both webs. Losing focus or mouse capture pauses play. Use Settings for look sensitivity, camera comfort, graphics, sound effects and movement tips.
 
+**Game audio** controls all sound. Disable **Music** to keep the sound effects alone. The original synth score adds percussion and arpeggios as you move faster or build a combo. It fades on pause.
+
 ## Graphics
 
 **Enhanced graphics** is on by default. Switch it off in Settings if frame rate drops. This skips the atmospheric and lens passes, mirrored water, moving dust and petals, canopy motion, rooftop parallax and puddle reflections. Surface textures, static shadows, the spider's rim light and the distant fog stay visible.
@@ -71,6 +79,8 @@ If the browser declines mouse capture, **middle-drag** or use the **arrow keys**
 - The scene uses WebGL 2. Rendering is capped at about 2.4 million pixels. Devices that support floating-point color targets use a higher dynamic range for glow and highlights.
 
 ## Exploring the city
+
+**Rescue the five spiderlings.** Look for a colored spider marker. Touch the spiderling or glide close by to send it to the web on the Downtown starting roof. Turn off **Spiderling markers** in Settings for a free view. The map keeps the clues, colored diamonds and rescue count. The nest fills up and your progress saves automatically. Find Pip downtown, Skipper on the bridge, Dot at the cargo crane, Nova in Crown Heights and Clover at the end of the park.
 
 The island spans 420 × 420 game metres, including two waterfronts. Press **M** in Open World or use **City map** in the pause menu. The mint ring shows where you are. Choose a name or numbered pin to travel there and set your respawn point. The districts are also connected on foot. Quick travel is disabled in timed events.
 
@@ -92,8 +102,11 @@ Choose a route and wait for the three-second countdown. Pass the gold checkpoint
 | Skyline Sprint | Six rooftop crossings. Sprint and jump, holding E for the taller landings | 22 s |
 | Chime Tower | Hold W + Shift + E to climb the clock face through three gates and finish on the roof | 5 s |
 | Silk Switchback | Hold right mouse through each landing and release between targets. Only a completed zip into each target counts | 12 s |
+| Night Flight | Pilot the silk wings through 16 rings from the beacon to the bridge | 21 s |
 | High Tide | Outrun the flood through 14 gates and reach the pink beacon | 26 s |
 | Daily challenge | A different race at midnight UTC. Seven routes reverse direction in week two | Varies |
+
+**Night Flight** opens the wings for you and the wind sets your altitude. Turn with the mouse, **A / D** or the arrow keys. Follow the gold hoop and look through it for the pale preview of the next turn. Fly through the small mint center to add 3 m/s up to 38 m/s. An outer hit costs 2 m/s down to 23 m/s. A miss or collision returns you to the last ring and resets your boost. The third miss ends the run. **R** realigns you at the last ring with the clock running. **T** starts over with all three lives. Your web buttons and ordinary jump moves are inactive in this event.
 
 **High Tide** starts on a flooded street in Crown Heights. Hold **W + Shift + E** up the first wall and across the skywalks. Catch the gold moth to pause the flood for two seconds while the race clock keeps running.
 
@@ -107,7 +120,7 @@ Older links with a target time or height still open the six-gate **High Tide Cla
 
 **Copy challenge link** on the results screen gives a friend the same course with your target time, or a height to beat after a flood loss. A dated link still opens that day's route after midnight. If the browser blocks clipboard access, copy the selected link manually. These are friendly targets encoded in the URL. Your ghost and saved records stay on your device.
 
-Choose **Spider** on the title screen to equip a color scheme. Sunspot is available from the start. Finish a timed event for Bloom, score a 1,000-point Open World combo for Volt and escape High Tide for Riptide. All four play identically.
+Choose **Spider** on the title screen to equip a color scheme. Sunspot is available from the start. Finish a timed event for Bloom, score a 1,000-point Open World combo for Volt and escape High Tide for Riptide. Finish Night Flight for Eclipse and rescue all five spiderlings for Frost. All six play identically.
 
 Each course's fastest time doubles as its completion record. Times and settings use localStorage. They stay in the same browser profile and origin. Private browsing, blocked storage or moving a standalone file may prevent persistence. No accounts, backend, external APIs or paid services are required.
 
@@ -159,9 +172,10 @@ The menu uses [original generated key art](public/sunset.png) with the [prompt a
 npm test
 npx playwright install chromium --only-shell
 npm run test:browser
+npm run test:night
 ```
 
-For the last command, leave `npm run dev` running in another terminal or set `GAME_URL` to the preview URL or absolute file URL of the standalone game. The browser suite uses an isolated profile and writes screenshots to `output/browser/`. The `?manual` URL parameter freezes the normal animation clock for scripted input. The tests use `window.advanceTime(ms)` to step the same simulation and `window.render_game_to_text()` to inspect it.
+For both browser suites, leave `npm run dev` running in another terminal or set `GAME_URL` to the preview URL or absolute file URL of the standalone game. The browser suite uses an isolated profile and writes screenshots to `output/browser/` and `output/flight-qa/`. The night suite completes the five rescues, checks flight failure and recovery, shares an aerial best, verifies unlocks after a reload and checks the synth mix with an offline audio render. The `?manual` URL parameter freezes the normal animation clock for scripted input. The tests use `window.advanceTime(ms)` to step the same simulation and `window.render_game_to_text()` to inspect it.
 
 - `movement.js`, `collision.js` and `web.js` run fixed 120 Hz physics with swept collision volumes, a moving surface frame and unilateral rope tension. The camera uses separate clearance sweeps in `camera.js`.
 - `slingshot.js` checks both anchors and keeps the draw on the supporting surface. `combo.js` tracks linked moves and saves the best score. `moths.js` animates the swarm in one instanced draw and checks the spider's swept path for catches.
@@ -171,12 +185,15 @@ For the last command, leave `npm run dev` running in another terminal or set `GA
 - `surfaces.js` generates normal, roughness and metallic maps, painted wear, wet patches and close-range relief. `breeze.js` drives particles and tree motion on the GPU. `reflections.js` uses a 448 × 256 planar reflection near visible water, capped at 24 updates per second in motion and four when still.
 - `districts.js`, `viaduct.js` and `skypark.js` add the port, terraces, suspension bridge and rooftop walks. `map.js` draws the island from the same footprints the game uses for traversal.
 - `courses.js` owns checkpoints, times and records. `daily.js` sets the calendar routes, `tide.js` defines the escape and renders the flood, and `ghost.js` animates a second copy of the rig. `looks.js` recolors the original spider's fur. `share.js` validates shared challenges.
+- `wings.js` stretches procedural silk between eight animated toes on the original Blender rig. `wake.js` trails the wingtips at speed. `flight.js` defines air currents and tests crossings of the actual ring plane. `hoops.js` shades the rings.
+- `rescue.js` checks flybys against city geometry and draws a family of tiny animated spiders with instanced shapes. `night.js` blends sky, fog and lights. `music.js` schedules an original 32-bar Web Audio score.
 - `main.js` coordinates input, pause, reset and the frame loop. `screens.js` and `hud.js` handle menus and gameplay feedback.
 
 The Node suite drives each course in both views and checks ground, wall, roof, ceiling and corner transitions, camera clearance, chained jumps, vaults, wall runs, swing tension, release, zip, resets, invalid shots and storage. Playwright checks Open World, the four classic finishes, a dated challenge, High Tide failure and recovery, ghost playback, cosmetic unlocks, shared links and persistence after reload.
 
 ## Limits
 
+- The web wings are an arcade ability. Their tips are visual and can pass through a wall when flying close. Collisions use the spider’s body.
 - The spider and buildings use exaggerated game scale. Major surfaces use axis-aligned collision boxes. Rounded tanks and foliage are approximations. Thin bridge cables, crane rigging and decorative trim are visual details. Aim at the towers, beams or decks for web anchors. Individual feet can overhang a sharp corner while the body remains supported.
 - The camera pulls close and hides the body when obstructed or aimed steeply away from a surface. Reduced tilt softens rotation but wall and ceiling transitions still change the view.
 - Local bounce light and wet street reflections depend on what the camera sees. Off-screen buildings can disappear from puddles. The bay uses a separate mirrored view. Narrow objects and animated foliage can differ slightly from their cached shadows.

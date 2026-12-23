@@ -12,6 +12,8 @@ const points = {
   'Near miss': 125,
   'Roof landing': 100,
   'Moth caught': 250,
+  'Spiderling saved': 350,
+  'Silk wings': 100,
 }
 const recordKey = 'silk-rush.combo.v1'
 export const LINK_TIME = 3.5
@@ -31,6 +33,7 @@ export class Combo {
     this.unlocked = false
     this.scoredWeb = null
     this.skim = this.dove = false
+    this.airTime = 0
     this.scan = 0
   }
 
@@ -60,6 +63,8 @@ export class Combo {
     if (action === 'vault') this.add('Vault')
     if (action === 'kick') this.add('Wall kick')
     if (action === 'land' && p.n.y === 1 && p.p.y > 3 && p.pace > 10) this.add('Roof landing')
+    if (!p.gliding) this.airTime = 0
+    else if ((this.airTime += dt) >= 0.55 && this.airTime - dt < 0.55) this.add('Silk wings')
     if (!p.diveDrop) this.dove = false
     if (p.diveDrop >= 2 && !this.dove) {
       this.add('Dive')

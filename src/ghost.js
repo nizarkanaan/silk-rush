@@ -114,6 +114,8 @@ export class Ghost {
       v,
       grounded: state === 1,
       diving: state === 2,
+      gliding: this.id === 'flight',
+      glideBank: 0,
       n: new Vector3(0, 1, 0).applyQuaternion(q),
       facing: new Vector3(0, 0, -1).applyQuaternion(q),
       boxes: [],

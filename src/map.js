@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { brood } from './rescue.js'
 import { HOME, UP } from './movement.js'
 
 function destination(name, area, description, xyz, dir, pitch) {
@@ -47,16 +48,18 @@ export const destinations = [
   ),
 ]
 
+export const summit = destination('Beacon launch', 'North', '', [-105, 142.3, -157], [0, 0, 1], -0.33)
+
 // Draw the street plan from the same footprints the player traverses.
-export function cityMap({ ground, buildings }, position) {
+export function cityMap({ ground, buildings }, position, rescue) {
   const rect = ({ x, z, w, d }) => `<rect x="${x - w / 2}" y="${z - d / 2}" width="${w}" height="${d}"/>`
   const at = ({ x, z }) => `left:${50 + (100 * x) / 444}%;top:${50 + (100 * z) / 444}%`
   const options = destinations
     .map(
       ({ name, area, description }, i) => `
     <button class="course" data-action="travel-${i}">
-      <strong>${i + 1} &nbsp; ${name}</strong><b>${area}</b>
-      <span>${description}</span>
+      <strong>${i + 1} &nbsp; ${name}</strong><b style="color:${brood[i].color}">${brood[i].name} ${rescue.found.includes(brood[i]) ? '✓' : ''}</b>
+      <span>${rescue.found.includes(brood[i]) ? description : brood[i].hint}</span>
     </button>`,
     )
     .join('')
@@ -68,9 +71,10 @@ export function cityMap({ ground, buildings }, position) {
     .join('')
   return `<div class="atlas">
     <div class="panel"><h1>City map</h1>
-      <p>Pick a rooftop to travel there and set your respawn point.</p>
+      <p>${rescue.complete ? 'All five spiderlings are home on the Downtown roof.' : 'Rescue the lost spiderlings · ' + rescue.found.length + ' / 5 &nbsp; · &nbsp; Select a district to travel'}</p>
       <div class="courses">${options}</div>
-      <button class="link" data-action="close-map">← &nbsp; Back</button>
+      <div class="maplinks"><button class="link" data-action="close-map">← &nbsp; Back</button>
+      <button class="link launch" data-action="travel-peak">Glide from beacon · 142 m ↗</button></div>
     </div>
     <div class="chart">
       <svg viewBox="-222 -222 444 444" aria-hidden="true">
@@ -79,6 +83,10 @@ export function cityMap({ ground, buildings }, position) {
         <path stroke="#de9362" fill="none" stroke-width="9" d="M-165 -90V90 M-165 0H-120 M157 28H192 M157 -28H192"/>
         <path stroke="#dda063" stroke-width="4" d="M45 -195V-135 M-45 -165H45 M-45 -195H15"/>
       </svg>
+      ${brood
+        .filter((b) => !rescue.found.includes(b))
+        .map((b) => `<span class="pin" title="${b.name}" style="${at(b.point)};color:${b.color}"></span>`)
+        .join('')}
       ${pins}<i style="${at(position)}" title="You are here"></i>
       <div class="legend">Your position</div>
     </div>

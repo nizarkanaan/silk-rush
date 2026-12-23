@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { nightMix } from './night.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
 // The two bays and the four exposed sides of the island. Cull the mirror pass
@@ -34,13 +35,13 @@ const shader = {
     varying vec3 point;
     varying vec4 reflected;
     uniform sampler2D tDiffuse;
-    uniform float time, mirror;
+    uniform float time, mirror, night;
     uniform vec3 wake;
     void main() {
       vec2 p=point.xz;
       vec3 ray=point-cameraPosition;
       float d=length(ray.xz);
-      vec2 s=normalize(vec2(-.715,-1.));
+      vec2 s=normalize(vec2(mix(-.715,-1.23,night),-1.));
       float x=dot(p,vec2(s.y,-s.x)), z=dot(p,s);
       float chop=sin(z*5.+sin(x*1.4+time)+time*2.)*.5+
         sin(z*12.+cos(x+z*.5+time*.72)-time*2.1)*.35;
@@ -50,6 +51,7 @@ const shader = {
       float ring=sin(10.*radius)*(1.-smoothstep(0.,1.2,abs(radius)))*(1.-smoothstep(.08,.42,age));
       float ripple=chop+ring*1.6;
       vec3 base=mix(vec3(.021,.082,.16),vec3(.28,.115,.24),clamp(d/90.,0.,1.));
+      base=mix(base,vec3(.011,.026,.11),night*.86);
       if(mirror>0. && reflected.w>0.) {
         vec2 uv=reflected.xy/reflected.w;
         vec2 edge=min(uv,1.-uv);
@@ -61,8 +63,9 @@ const shader = {
       }
       float light=smoothstep(.9,.999,dot(s,ray.xz/max(d,.001))+ripple*.032);
       base+=.022*chop+vec3(.18,.36,.4)*max(0.,ring);
-      base+=vec3(1.,.46,.14)*light*(.18+smoothstep(.35,.65,ripple));
-      gl_FragColor=vec4(mix(base,vec3(.67,.34,.40),smoothstep(45.,170.,d)),1.);
+      base+=mix(vec3(1.,.46,.14),vec3(.23,.69,.94),night)*light*(.18+smoothstep(.35,.65,ripple));
+      vec3 haze=mix(vec3(.67,.34,.40),vec3(.114,.052,.30),night);
+      gl_FragColor=vec4(mix(base,haze,smoothstep(45.,170.,d)),1.);
       #include <colorspace_fragment>
     }`,
 }
@@ -82,6 +85,7 @@ export function tidalWater(scene) {
   scene.add(sea)
 
   const uniforms = sea.material.uniforms
+  uniforms.night = nightMix
   const frustum = new T.Frustum()
   const clip = new T.Matrix4()
   const capture = sea.onBeforeRender

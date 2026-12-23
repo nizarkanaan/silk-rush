@@ -38,6 +38,8 @@ const controls = [
   ['Right mouse', 'Hold to zip, release to coast'],
   ['Q', 'Hold on a surface, release to slingshot'],
   ['X or Ctrl', 'Hold in free fall to dive'],
+  ['V', 'Hold to glide in Open World'],
+  ['N', 'Switch sunset and moonlight'],
   ['C', 'Switch camera'],
   ['M', 'Open World map and quick travel'],
   ['R', 'Return to a safe point'],
@@ -61,7 +63,7 @@ export function tools(options) {
   )
 }
 
-export function show(page, run, options, previous, { map, position, combo, available, invite }) {
+export function show(page, run, options, previous, { map, position, combo, rescue, available, invite }) {
   const screen = $('#screen')
   const game = ['playing', 'countdown'].includes(page)
   const backdrop =
@@ -83,13 +85,13 @@ export function show(page, run, options, previous, { map, position, combo, avail
     return
   }
   const panel = (heading, html) => `<div class="panel"><h1>${heading}</h1>${html}</div>`
-  if (page === 'map') screen.innerHTML = cityMap(map, position)
+  if (page === 'map') screen.innerHTML = cityMap(map, position, rescue)
   if (page === 'home')
     screen.innerHTML = `<div class="mainMenu">
     <img class="logo" src="${asset('silk-rush.svg')}" alt="Silk Rush">
     ${button('explore', 'globe', 'Open World', true)}
     ${button('races', 'cup', 'Races &amp; Challenges')}
-    ${button('tide', 'tide', 'High Tide')}
+    <div class="featured">${button('tide', 'tide', 'High Tide')}${button('flight', 'wings', 'Night Flight')}</div>
     ${dailyButton()}
     <div class="links">${small('controls', 'keyboard', 'Controls')}<i></i>${small('looks', 'silk', 'Spider')}<i></i>${small('settings', 'gear', 'Settings')}</div></div>`
   if (page === 'invite') {
@@ -128,7 +130,7 @@ export function show(page, run, options, previous, { map, position, combo, avail
         })
         .join(
           '',
-        )}</div><div class="eventLinks">${small('daily', 'day', 'Daily challenge')}${small('tide', 'tide', 'High Tide')}</div>` +
+        )}</div><div class="eventLinks">${small('daily', 'day', 'Daily challenge')}${small('tide', 'tide', 'High Tide')}${small('flight', 'wings', 'Night Flight')}</div>` +
         back,
     )
   if (page === 'settings')
@@ -142,8 +144,11 @@ export function show(page, run, options, previous, { map, position, combo, avail
       ['ghost', 'Show personal best ghost'],
       ['reduceTilt', 'Reduce camera tilt'],
       ['effects', 'Enhanced graphics'],
-      ['sound', 'Sound effects'],
+      ['sound', 'Game audio'],
+      ['music', 'Music'],
       ['tips', 'Movement tips'],
+      ['night', 'Moonlight'],
+      ['track', 'Spiderling markers'],
     ]
       .map(
         ([id, text]) =>
@@ -158,7 +163,7 @@ export function show(page, run, options, previous, { map, position, combo, avail
       `<div class="controls">${controls
         .map(([key, label]) => `<div><kbd>${key}</kbd>${label}</div>`)
         .join('')}</div>
-    <p>Aim at a gold reticle to fire. Release a swing on the gold flash for extra speed. E cancels a web. In Open World, chase gold moths and link moves for points. Middle-drag also turns the camera.</p>` +
+    <p>Aim at a gold reticle to fire. Release a swing on the gold flash for extra speed. E cancels a web. Open World · Fly close to rescue spiderlings and unlock Frost. Use M to launch from the beacon. Middle-drag also turns the camera.</p>` +
         back,
     )
   if (page === 'pause')
@@ -195,6 +200,7 @@ export function show(page, run, options, previous, { map, position, combo, avail
     <div class="result">${clock(run.time)}</div>
     <p>${tide ? 'Peak ' + Math.floor(run.peak) + ' m &nbsp; / &nbsp; ' : ''}
       ${run.failed ? 'Gate ' + run.index + ' of ' + run.course.gates.length : (run.newBest ? 'New personal best!' : 'Best ' + clock(run.best)) + ' &nbsp; / &nbsp; Gold ' + clock(run.course.gold)}
+      ${run.course.type === 'Flight' ? '<br>' + (run.clean ?? 0) + ' / ' + run.course.gates.length + ' bullseyes' : ''}
       ${verdict ? '<br>' + verdict : ''}
       ${run.unlocked?.length ? '<br><strong class="unlock">Unlocked · ' + run.unlocked.join(' + ') + '</strong>' : ''}
     </p>

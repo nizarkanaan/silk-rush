@@ -1,4 +1,5 @@
 import { Mesh, PlaneGeometry, ShaderMaterial } from 'three'
+import { nightMix } from './night.js'
 import { route } from './courses.js'
 
 // The original finish remains reachable through links shared on the short course.
@@ -53,7 +54,7 @@ export function createTide(scene) {
   // One opaque plane. Keep its surface at the exact loss height and shade
   // the wave crests in world space so they don't move with the camera.
   const material = new ShaderMaterial({
-    uniforms: { time: { value: 0 } },
+    uniforms: { time: { value: 0 }, night: nightMix },
     vertexShader: `
       varying vec3 point;
       void main() {
@@ -62,7 +63,7 @@ export function createTide(scene) {
       }`,
     fragmentShader: `
       varying vec3 point;
-      uniform float time;
+      uniform float time, night;
       void main() {
         vec3 ray = point - cameraPosition;
         float d = length(ray);
@@ -74,7 +75,7 @@ export function createTide(scene) {
         float detail = 1. - smoothstep(20., 95., d);
         float grazing = 1. - abs(ray.y) / d;
         vec3 sea = mix(vec3(.009,.077,.18), vec3(.024,.35,.46), .5 + .5 * wave * detail);
-        sea = mix(sea, vec3(.42,.23,.38), grazing * grazing * .72);
+        sea = mix(sea, mix(vec3(.42,.23,.38),vec3(.086,.034,.28),night), grazing * grazing * .72);
 
         // Foam along the three skywalk towers and the twin spires.
         float z = clamp(round((p.y + 195.) / 30.), 0., 2.) * 30. - 195.;
@@ -90,11 +91,12 @@ export function createTide(scene) {
         float foam = max(surf, smoothstep(.78, .93, wave));
         sea = mix(sea, vec3(.66,1.,.95), foam * detail);
 
-        // The same low sun as the sunset sky, broken into moving glints.
-        vec2 sun = normalize(vec2(-.715,-1.));
+        // Mirror the sun or moon in moving glints.
+        vec2 sun = normalize(vec2(mix(-.715,-1.23,night),-1.));
         float light = smoothstep(.91, .998, dot(sun, ray.xz / max(.001, length(ray.xz))) + .05 * wave);
-        sea += vec3(1.,.48,.16) * light * (.13 + smoothstep(.38,.72,wave) * detail);
-        gl_FragColor = vec4(mix(sea, vec3(.67,.34,.40), smoothstep(45.,170.,d)), 1.);
+        sea += mix(vec3(1.,.48,.16),vec3(.23,.69,.94),night) * light * (.13 + smoothstep(.38,.72,wave) * detail);
+        vec3 haze=mix(vec3(.67,.34,.40),vec3(.114,.052,.30),night);
+        gl_FragColor = vec4(mix(sea, haze, smoothstep(45.,170.,d)), 1.);
         #include <colorspace_fragment>
       }`,
   })

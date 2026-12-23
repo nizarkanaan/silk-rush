@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { tidalWater } from './reflections.js'
+import { nightMix } from './night.js'
 
 // A distant, non-interactive skyline across the water. The entire strip fits
 // on one cylinder, beyond the city's playable blocks and the reach of silk.
@@ -60,6 +61,20 @@ export function horizon(scene) {
     new T.CylinderGeometry(221, 221, 130, 96, 1, true),
     new T.MeshBasicMaterial({ map, side: T.BackSide, transparent: true, fog: false, depthWrite: false }),
   )
+  skyline.material.onBeforeCompile = (shader) => {
+    shader.uniforms.night = nightMix
+    shader.fragmentShader =
+      'uniform float night;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+       vec3 dusk=diffuseColor.rgb*vec3(.15,.13,.82);
+       dusk+=vec3(.64,.57,.43)*smoothstep(.4,.65,diffuseColor.g);
+       diffuseColor.rgb=mix(diffuseColor.rgb,dusk,night);
+       vec3 haze=mix(vec3(.67,.34,.40),vec3(.114,.052,.30),night);
+       diffuseColor.rgb=mix(haze,diffuseColor.rgb,smoothstep(.15,.38,vMapUv.y));`,
+      )
+  }
   skyline.renderOrder = -3
   skyline.position.y = 42
   scene.add(skyline)
@@ -67,6 +82,10 @@ export function horizon(scene) {
   return (camera, dt, player, effectsEnabled) => {
     skyline.position.x = camera.position.x * 0.87
     skyline.position.z = camera.position.z * 0.87
+    // Keep the distant skyline in view when gliding above town.
+    const rise = Math.max(0, camera.position.y - 36) * 0.24
+    skyline.position.y = 42 + rise
+    skyline.scale.y = 1 + rise / 65
     water(camera, dt, player, effectsEnabled)
   }
 }

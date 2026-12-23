@@ -4,6 +4,8 @@ export const looks = [
   { id: 'gold', name: 'Sunspot', colors: ['#292445', '#ffbb1d'], goal: 'Original colors' },
   { id: 'bloom', name: 'Bloom', colors: ['#582052', '#ff548f'], goal: 'Finish any race' },
   { id: 'volt', name: 'Volt', colors: ['#123f37', '#b4ff31'], goal: 'Reach 1,000 combo points' },
+  { id: 'eclipse', name: 'Eclipse', colors: ['#382268', '#e68bff'], goal: 'Finish Night Flight' },
+  { id: 'frost', name: 'Frost', colors: ['#183653', '#dbffff'], goal: 'Rescue 5 spiderlings' },
   { id: 'riptide', name: 'Riptide', colors: ['#233579', '#32f5ff'], goal: 'Escape High Tide' },
 ]
 

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { nightMix } from './night.js'
 
 // Fullscreen effects operate in linear light. The HUD is a separate DOM layer.
 const vertexShader = `
@@ -26,6 +27,7 @@ const atmosphere = `
   uniform sampler2D image, sunlight;
   uniform mat4 viewToLight;
   uniform vec3 sunDir;
+  uniform float night;
   uniform vec2 fov;
   vec3 ray(vec2 uv){ return vec3((2.*uv-1.)*fov,-1.); }
   void main(){
@@ -78,7 +80,8 @@ const atmosphere = `
       scatter+=.020*visible*inFrame*pow(facing,10.)*smoothstep(1.,22.,path);
     }
     float mist=.14*(1.-exp(-path*.014));
-    vec3 air=vec3(1.,.515,.20)*scatter+vec3(.25,.235,.43)*mist;
+    vec3 air=mix(vec3(1.,.515,.20),vec3(.053,.16,.36),night)*scatter
+      +mix(vec3(.25,.235,.43),vec3(.069,.052,.194),night)*mist;
     gl_FragColor=vec4(air+bounce,occlusion+mist);
   }`
 
@@ -113,7 +116,7 @@ const finish = `
   uniform highp sampler3D palette;
   uniform vec2 pixel, fov;
   uniform vec3 up;
-  uniform float focus, rush;
+  uniform float focus, rush, night;
   // Trace reflections only where the paving shader marked a wet texel.
   vec3 wetStreet(vec3 base, float wet){
     float depth=depthAt(vUv);
@@ -175,7 +178,7 @@ const finish = `
     vec4 atmosphere=texture2D(air,vUv);
     color=color*(1.-atmosphere.a)+atmosphere.rgb;
     vec3 glow=texture2D(bloom,vUv).rgb*.21+textureLod(bloom,vUv,2.1).rgb*.13;
-    color=max(color+glow,vec3(0.));
+    color=max(color+glow*(1.+.8*night),vec3(0.));
     color*=1.-(.32+.20*rush)*dot(edge,edge);
     // Roll off HDR highlights and look up the grade in perceptual space.
     color=min(color,vec3(.72))+.28*(1.-exp(-max(color-.72,vec3(0.))/.28));
@@ -225,7 +228,7 @@ export function createLighting(renderer, sun) {
   const camera = new T.OrthographicCamera()
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), null)
   quad.frustumCulled = false
-  const uniforms = {}
+  const uniforms = { night: nightMix }
   for (const [key, value] of Object.entries({
     image: base.texture,
     depthMap: base.depthTexture,

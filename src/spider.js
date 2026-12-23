@@ -7,6 +7,7 @@ import { silkMotion } from './silk.js'
 
 const UP = new Vector3(0, 1, 0)
 const RIGHT = new Vector3(1, 0, 0)
+const ROLL = new Vector3(0, 0, 1)
 const FOOT_HEIGHT = RADIUS - 0.012
 const { smoothstep } = MathUtils
 const TAU = Math.PI * 2
@@ -45,7 +46,22 @@ function legDriver(root, side, index) {
   const offset = ((index + (side < 0 ? 1 : 0)) % 2) * 0.5 + index * 0.036
   const front = [1, 0.55, -0.38, -1][index]
 
-  return ({ phase, clock, walk, flight, thread, brace, kickSide, age, tuck, fall, planes, dive, draw }) => {
+  return ({
+    phase,
+    clock,
+    walk,
+    flight,
+    thread,
+    brace,
+    kickSide,
+    age,
+    tuck,
+    fall,
+    planes,
+    dive,
+    draw,
+    glide,
+  }) => {
     const cycle = (phase + offset) % 1
     const lift = Math.max(0, Math.sin(cycle * TAU)) * walk
     const stride = Math.cos(cycle * TAU) * walk
@@ -74,6 +90,11 @@ function legDriver(root, side, index) {
     span.x += side * (draw * 0.08 - dive * 0.14)
     span.z += dive * 0.21
     span.y += dive * 0.05
+    // Spread the four pairs to tension the web. The toes drive the inner
+    // edge of the sail, so it flexes with the legs through every turn.
+    span.x += side * glide * 0.21
+    span.y += glide * (0.17 + 0.025 * ripple)
+    span.z -= front * glide * 0.09
 
     // Clip toe targets to the real wall and floor in the animated body's
     // local frame. The knees can fold against a wall while the feet stay put.
@@ -117,6 +138,8 @@ export function rigSpider(root) {
     pitch = new Quaternion()
   let phase = 0,
     clock = 0,
+    glide = 0,
+    roll = 0,
     walk = 0,
     flight = 0,
     dive = 0
@@ -126,6 +149,8 @@ export function rigSpider(root) {
     const webKind = p.web?.kind
     const draw = p.web?.charge ?? 0
     dive = MathUtils.damp(dive, p.diving ? 1 : 0, 16, dt)
+    glide = MathUtils.damp(glide, p.gliding ? 1 : 0, 17, dt)
+    roll = MathUtils.damp(roll, p.gliding ? p.glideBank * 0.54 : 0, 10, dt)
     const speed = v.length()
     const age = p.leap?.age ?? Infinity
     const reach = p.wall ? 0.6 : Math.max(0.7, speed * 0.095)
@@ -140,6 +165,7 @@ export function rigSpider(root) {
     const target = basis(facing, n)
     const tilt = air * (0.19 * smoothstep(v.y, 0, 10) + 0.17 * spring - 0.97 * dive) - 0.15 * fall
     target.multiply(pitch.setFromAxisAngle(RIGHT, tilt))
+    if (p.gliding) target.multiply(pitch.setFromAxisAngle(ROLL, roll))
 
     // Roll just the character onto the facade. Face along a side slide,
     // or upwards for a head-on hit. Peel off into the outgoing velocity.
@@ -208,6 +234,7 @@ export function rigSpider(root) {
       planes,
       dive,
       draw,
+      glide,
     }
     for (const pose of legs) pose(motion)
     mantle.position.y =

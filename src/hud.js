@@ -25,6 +25,8 @@ const hints = [
   '<kbd>C</kbd> Switch view &nbsp; <kbd>R</kbd> Reset &nbsp; <kbd>Esc</kbd> Pause',
   'Hold <kbd>Q</kbd> on a roof to draw two webs &nbsp; · &nbsp; Release to slingshot',
   'Hold <kbd>X</kbd> or <kbd>Ctrl</kbd> in the air to dive, then swing',
+  'Press <kbd>N</kbd> to switch between moonlight and sunset',
+  'In Open World, use <kbd>M</kbd> to launch from the beacon, then hold <kbd>V</kbd> to glide',
   'Catch gold moths and link different moves before the combo bar runs out',
 ]
 let life = 0,
@@ -46,6 +48,7 @@ export function coach(i) {
 }
 
 function motionLabel(p, fast) {
+  if (p.gliding) return 'Gliding'
   if (p.diving) return 'Diving'
   if (p.web?.kind === 'sling') return 'Slingshot'
   if (p.web) return p.web.kind === 'swing' ? 'Swinging' : 'Zipping'
@@ -58,6 +61,8 @@ function motionLabel(p, fast) {
 
 export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
   const p = rig.player
+  const flight = run?.course.type === 'Flight'
+  reticle.hidden = flight
   const sling = p.web?.kind === 'sling'
   const perfect = p.web?.perfect
   const charge = p.web?.charge
@@ -89,18 +94,45 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
   feedback.hidden = (life -= dt) <= 0
   countdown.hidden = remaining <= 0
   if (remaining > 0) countdown.textContent = Math.ceil(remaining)
-  const travel = p.diving ? p.v.length() : p.pace
+  const travel = remaining > 0 ? 0 : p.diving ? p.v.length() : p.pace
   const speed = Math.round(travel)
-  const state = motionLabel(p, speed >= SPRINT)
+  const state = flight && remaining > 0 ? 'Ready' : motionLabel(p, speed >= SPRINT)
   const label = state + '  •  ' + (rig.first ? 'First person' : 'Third person')
   if (motion.textContent !== label) motion.textContent = label
   if (pace.textContent !== String(speed)) pace.textContent = speed
   meter.style.transform = 'scaleX(' + Math.min(1, travel / MAX_RUN) + ')'
   let tip = ''
+  const rescue = rig.rescue
+  const rescued = $('#rescue')
+  rescued.hidden = !!run || !rescue.flash
+  if (!rescued.hidden && rescued.dataset.child !== rescue.last.name) {
+    rescued.dataset.child = rescue.last.name
+    rescued.style.setProperty('--baby', rescue.last.color)
+    rescued.innerHTML =
+      icon('silk') +
+      '<span><strong>' +
+      rescue.last.name +
+      ' rescued!</strong><small>' +
+      (rescue.complete
+        ? 'Family reunited · Frost unlocked'
+        : rescue.found.length + ' / 5 home · M to find the others') +
+      '</small></span>'
+  }
+  if (!run) {
+    const child = rig.options.track && !rescue.flash && rescue.nearest(p.p)
+    marker.hidden = !child || child.point.distanceTo(p.p) > 160
+    if (!marker.hidden) {
+      placeMarker(child.point.clone(), rig, icon('silk') + ' Rescue ' + child.name)
+      marker.classList.add('lost')
+      marker.style.setProperty('--baby', child.color)
+    }
+  }
   if (run) {
     marker.hidden = remaining > 0
     const g = run.course.gates[run.index]
     $('#progress').textContent = run.index + ' / ' + run.course.gates.length
+    if (flight)
+      $('#progress').textContent += ' · ' + (3 - (run.misses ?? 0)) + (run.misses === 2 ? ' life' : ' lives')
     const flood = run.water !== null
     const clearance = p.p.y - run.water
     const target = run.target
@@ -118,10 +150,15 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
           Math.max(0, clearance).toFixed(1) +
           ' m below</small>'
         : '') +
+      (flight && run.clean
+        ? '<small>' + run.clean + ' bullseye' + (run.clean > 1 ? 's' : '') + '</small>'
+        : '') +
       (target ? '<small>' + target + '</small>' : '') +
       icon('timer') +
       clock(run.time)
     if (remaining > 0) tip = run.course.description
+    else if (flight && rig.options.tips && run.index < 3)
+      tip = 'Mouse or <kbd>A / D</kbd> to steer &nbsp; · &nbsp; Hit the mint center to boost'
     else if (flood && rig.options.tips) {
       if (run.index < 2) tip = 'Outrun the flood · Hold <kbd>W + Shift + E</kbd> to climb'
       else if (run.index < 4 && !run.caughtAt) tip = 'Catch the gold moth to pause the flood'
@@ -143,37 +180,21 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
       tip = 'Hold <kbd>Right mouse</kbd> until you reach the gold target'
     const point = g.center
       .clone()
-      .addScaledVector(g.respawn.up, run.course.type === 'Precision' ? 0 : g.radius * 0.47)
-    const distance = point.distanceTo(p.p)
-    const cam = rig.camera
-    point.applyMatrix4(cam.matrixWorldInverse)
-    const rear = point.z >= 0
-    point.z = -Math.max(0.01, Math.abs(point.z))
-    point.applyMatrix4(cam.projectionMatrix)
-    let x = point.x,
-      y = -point.y
-    if (rear && Math.abs(x) < 0.12) x = 0.35
-    const outside = rear || Math.abs(x) > 0.86 || Math.abs(y) > 0.72
-    if (outside) {
-      const scale = Math.max(Math.abs(x) / 0.86, Math.abs(y) / 0.72, 0.001)
-      x /= scale
-      y /= scale
-    }
-    marker.style.left = (1 + x) * 50 + '%'
-    marker.style.top = (1 + y) * 50 + '%'
-    const theta = Math.atan2(y * innerHeight, x * innerWidth)
-    marker.innerHTML =
-      (outside ? '<i style="transform:rotate(' + theta + 'rad)">' + icon('arrow') + '</i>' : '') +
-      (run.index === run.course.gates.length - 1 ? 'Finish' : 'Gate ' + (run.index + 1)) +
-      ' · ' +
-      Math.ceil(distance) +
-      'm'
-    marker.className = outside ? 'outside' : ''
+      .addScaledVector(g.respawn.up, flight || run.course.type === 'Precision' ? 0 : g.radius * 0.47)
+    const title =
+      run.index === run.course.gates.length - 1 ? 'Finish' : (flight ? 'Ring ' : 'Gate ') + (run.index + 1)
+    placeMarker(point, rig, title, flight)
   } else if (rig.options.tips) {
     elapsed += dt
     if (elapsed > 6) coach(hint)
     tip = hints[hint] ?? ''
-    if (hint === 0 && !combo.moths && p.grounded && !p.web) tip = 'Chase gold moths &nbsp; · &nbsp; ' + tip
+    if (hint === 0 && !rescue.found.length && p.grounded) tip += ' &nbsp; · &nbsp; <kbd>Right mouse</kbd> Zip'
+    if (p.web?.kind === 'zip' && !rescue.found.length)
+      tip = 'Hold through arrival, then <kbd>W</kbd> to climb'
+    if (p.grounded && !p.n.y && !rescue.found.length) tip = 'Hold <kbd>W</kbd> to climb over the roof'
+    if (p.gliding)
+      tip = 'Steer with <kbd>WASD</kbd> &nbsp; · &nbsp; Hold <kbd>X</kbd> to dive, release for speed'
+    else if (!p.grounded && !p.web && !p.wall && hint < 5) tip = 'Hold <kbd>V</kbd> to spread silk wings'
   }
   if (rig.options.tips && p.web?.kind === 'swing')
     tip = 'Release <kbd>Left mouse</kbd> on the gold flash for a boost'
@@ -185,4 +206,36 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
   if (fallback && run && remaining > 0) tip += ' &nbsp; · &nbsp; Arrows to look'
   tips.hidden = !tip
   if (tips.innerHTML !== tip) tips.innerHTML = tip
+}
+
+function placeMarker(point, rig, title, flight = false) {
+  const distance = point.distanceTo(rig.player.p)
+  const cam = rig.camera
+  point.applyMatrix4(cam.matrixWorldInverse)
+  const rear = point.z >= 0
+  point.z = -Math.max(0.01, Math.abs(point.z))
+  point.applyMatrix4(cam.projectionMatrix)
+  let x = point.x,
+    y = -point.y
+  if (rear && Math.abs(x) < 0.12) x = 0.35
+  const outside = rear || Math.abs(x) > 0.86 || Math.abs(y) > 0.72
+  if (outside) {
+    const scale = Math.max(Math.abs(x) / 0.86, Math.abs(y) / 0.72, 0.001)
+    x /= scale
+    y /= scale
+  }
+  marker.style.left = (1 + x) * 50 + '%'
+  marker.style.top = flight && !outside ? '13%' : (1 + y) * 50 + '%'
+  const theta = Math.atan2(y * innerHeight, x * innerWidth)
+  const content =
+    (outside ? '<i style="transform:rotate(' + theta + 'rad)">' + icon('arrow') + '</i>' : '') +
+    title +
+    ' · ' +
+    Math.ceil(distance) +
+    'm'
+  if (marker.dataset.content !== content) {
+    marker.innerHTML = content
+    marker.dataset.content = content
+  }
+  marker.className = outside ? 'outside' : flight ? 'air' : ''
 }

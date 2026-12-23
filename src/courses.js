@@ -142,8 +142,10 @@ export class Run {
     }
     if (this.course.type === 'Precision' && !zipArrived) return null
     const gate = this.course.gates[this.index]
-    const inside = gate.center.distanceToSquared(position) <= gate.radius ** 2
-    if (!inside) return null
+    if (this.course.cross) {
+      const result = this.course.cross(this, position, outside)
+      if (result !== 'gate') return result
+    } else if (gate.center.distanceToSquared(position) > gate.radius ** 2) return null
 
     this.index++
     if (this.index < this.course.gates.length) return 'gate'

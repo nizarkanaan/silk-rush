@@ -25,6 +25,8 @@ export class Crawler {
     this.grounded = true
     this.web = null
     this.diving = false
+    this.gliding = false
+    this.glideBank = 0
     this.diveDrop = 0
     this.arrived = false
     this.grace = 0
@@ -54,6 +56,7 @@ export class Crawler {
 
   detach() {
     this.grounded = false
+    this.gliding = false
     this.diving = false
     this.diveDrop = 0
     this.web = null
@@ -140,6 +143,7 @@ export class Crawler {
   }
 
   land(hit, input) {
+    this.gliding = false
     this.diving = false
     this.diveDrop = 0
     this.wall = null
@@ -170,6 +174,7 @@ export class Crawler {
   // Keep the camera upright and sweep the unused part of the tick along
   // the wall so glancing hits slide.
   slide(hit, dt, input) {
+    this.gliding = false
     this.diving = false
     this.diveDrop = 0
     const { normal } = hit
@@ -291,8 +296,36 @@ export class Crawler {
     this.detach()
   }
 
+  glide(wish, dt, flight) {
+    this.diving = false
+    this.diveDrop = 0
+    this.leap = null
+    const heading = new V(this.v.x, 0, this.v.z)
+    const speed = heading.length()
+    if (!speed) heading.copy(wish.lengthSq() ? wish : this.forward)
+    // With no steering, coast straight and let the player look anywhere.
+    // Rotate the velocity vector through a tight bank, even for a U-turn.
+    const turn = wish.lengthSq() ? Math.atan2(heading.z * wish.x - heading.x * wish.z, heading.dot(wish)) : 0
+    this.glideBank = Math.max(-1, Math.min(1, turn * 1.85))
+    heading.applyAxisAngle(UP, this.glideBank * 3.9 * dt)
+
+    // Opening the sail rounds a dive into forward speed. Only the vertical
+    // energy actually shed this tick can be converted, so tapping can't pump it.
+    const drop = this.v.y
+    this.v.y = flight ? -flight.sink : drop + (-2.8 - drop) * (1 - Math.exp(-15 * dt))
+    const saved = Math.max(0, drop * drop - this.v.y * this.v.y) * 0.55
+    const cruise = speed < 18 ? Math.min(18, speed + 35 * dt) : Math.max(18, speed - 1.1 * dt)
+    const pace = flight ? flight.speed : Math.min(Math.max(42, cruise), Math.sqrt(cruise * cruise + saved))
+    heading.setLength(pace)
+    this.v.x = heading.x
+    this.v.z = heading.z
+  }
+
   fly(wish, dt, input) {
     const zip = this.web?.kind === 'zip'
+    // Keep the entire upward arc of jumps and launches before deploying.
+    this.gliding =
+      !!input.glide && !input.dive && !this.web && !this.wall && (!!input.flight || this.v.y <= 0)
     if (this.web) this.web.elapsed += dt
     let distance
     if (zip) {
@@ -300,6 +333,7 @@ export class Crawler {
       distance = delta.length()
       this.v.copy(delta).setLength(Math.min(ZIP_SPEED, distance / dt))
     } else if (this.web) swing(this, wish, dt)
+    else if (this.gliding) this.glide(wish, dt, input.flight)
     else {
       this.diving = !!input.dive && !this.wall
       if (this.diving) {

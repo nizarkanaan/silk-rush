@@ -1,4 +1,9 @@
 import * as T from 'three'
+import { createNight, skyFragment } from './night.js'
+import { createHoops } from './hoops.js'
+import { createNursery } from './rescue.js'
+import { createWake } from './wake.js'
+import { createWings } from './wings.js'
 import { createSpider } from './spider.js'
 import { createMoths } from './moths.js'
 import { createTide } from './tide.js'
@@ -21,28 +26,7 @@ function sunset(scene) {
       depthWrite: false,
       vertexShader: `varying vec3 ray;
       void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 ray;
-      uniform float drift;
-      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.54);}
-      float noise(vec2 uv){
-        vec2 i=floor(uv), f=fract(uv); f=f*f*(3.-2.*f);
-        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
-      }
-      void main(){
-        vec3 d=normalize(ray);
-        float h=max(0.,d.y);
-        vec3 light=normalize(vec3(-.715,.365,-1.));
-        float dist=length(light-d);
-        vec3 sky=mix(vec3(.90,.43,.40),vec3(.47,.19,.39),smoothstep(.0,.47,h));
-        sky=mix(sky,vec3(.046,.059,.21),smoothstep(.26,.87,h));
-        vec2 uv=d.xz/(h+.12)*vec2(2.,5.)+vec2(drift,0.);
-        float clouds=noise(uv)*.55+noise(uv*2.3)*.27+noise(uv*5.7)*.12+noise(uv*15.)*.06;
-        sky=mix(sky,vec3(1.,.54,.37),smoothstep(.48,.77,clouds)*smoothstep(.01,.27,h)*(1.-h)*.62);
-        sky+=vec3(.78,.31,.055)*exp(-dist*3.) + vec3(1.,.69,.19)*exp(-dist*11.);
-        sky+=vec3(1.,.94,.68)*(1.-smoothstep(.067,.069,dist));
-        gl_FragColor=vec4(sky,1.);
-        #include <colorspace_fragment>
-      }`,
+      fragmentShader: skyFragment,
     }),
   )
   scene.add(sky, new T.HemisphereLight(0xffefff, 0xb4a0c2, 1.65))
@@ -119,6 +103,11 @@ export async function buildStage(canvas) {
   const lighting = createLighting(renderer, sun)
   const skyline = horizon(scene)
   const [world, spider] = await Promise.all([createWorld(scene), createSpider()])
+  const night = createNight(scene, sky, sun)
+  const drawHoops = createHoops(scene)
+  const drawNursery = createNursery(scene)
+  const drawWake = createWake(scene, spider.root)
+  const drawWings = createWings(scene, spider.root)
   const moths = createMoths(scene, world.boxes)
   const tideMoth = createMoths(scene, world.boxes, [[45, 45, -162, 0, -4, 0.68]])
   const drawTide = createTide(scene)
@@ -170,6 +159,7 @@ export async function buildStage(canvas) {
 
   function draw(p, rig, run, dt) {
     const cam = rig.camera
+    night(rig.night ?? 0, dt, cam)
     sky.position.copy(cam.position)
     sky.material.uniforms.drift.value += dt * 0.025
     const effects = rig.options.effects
@@ -182,6 +172,9 @@ export async function buildStage(canvas) {
     drawGhost(rig.options.ghost && run ? run.ghost : null, run?.time, p, dt)
     spider.root.visible = rig.showBody
     const contact = spider.animate(dt, p)
+    drawWings(p, rig, dt)
+    drawWake(p, rig, dt)
+    drawNursery(run ? null : rig.rescue, p.p, dt)
     shadow.visible = rig.showBody && !!contact
     if (contact) {
       // Leave clearance for raised walkways and roof trim beneath the feet.
@@ -212,10 +205,11 @@ export async function buildStage(canvas) {
       silk.scale.set(width, length, width)
       silk.quaternion.setFromUnitVectors(yAxis, temp)
     }
+    drawHoops(run)
     gates.forEach((mesh, i) => {
       const g = run?.course.gates[run.index + i]
-      mesh.visible = !!g
-      if (!g) return
+      mesh.visible = !!g && !g.direction
+      if (!mesh.visible) return
       const isZip = run.course.type === 'Precision'
       mesh.position.copy(g.center)
       mesh.scale.setScalar(g.radius * (isZip ? 0.93 : 0.82))

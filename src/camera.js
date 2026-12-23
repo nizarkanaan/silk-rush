@@ -24,7 +24,8 @@ export class Orbit {
   reset(pitch = -0.115) {
     this.settlePitch = null
     this.pitch = pitch
-    this.distance = this.first ? 0 : 3.35
+    this.sail = this.player.gliding ? 1 : 0
+    this.distance = this.first ? 0 : 3.35 + 1.25 * this.sail
     this.blend = this.first ? 0 : 1
     this.widen = 0
     this.update(1)
@@ -68,7 +69,8 @@ export class Orbit {
     const liftHit = cast(p.boxes, p.p, up, raise, 0.11)
     pivot.addScaledVector(up, liftHit ? Math.max(0, liftHit.distance - 0.02) : raise)
     const behind = this.look.clone().negate()
-    const length = 3.35 * this.blend
+    this.sail = M.damp(this.sail, p.gliding ? 1 : 0, 7, dt)
+    const length = (3.35 + this.sail * 1.25) * this.blend
     const obstacle = cast(p.boxes, pivot, behind, length + 0.07, 0.115)
     const allowed = obstacle ? Math.max(0, obstacle.distance - 0.06) : length
     this.distance = Math.min(allowed, M.lerp(this.distance, allowed, smooth(10)))

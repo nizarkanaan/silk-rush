@@ -1,4 +1,5 @@
 const icons = {
+  wings: '<path d="M12 12C9 6 6 5 1 4q3 3 2 7 4 0 4 5 4-1 5 4 1-5 5-4 0-5 4-5-1-4 2-7-5 1-11 8zm0 0v8m-9-9 9 4 9-4" stroke-width="1.6"/>',
   tide: '<path d="M2 8q2.5 2.5 5 0t5 0 5 0 5 0M2 13q2.5 2.5 5 0t5 0 5 0 5 0M2 18q2.5 2.5 5 0t5 0 5 0 5 0"/>',
   day: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v5m8-5v5M3 10h18m-13 5 3 3 5-5"/>',
   silk: '<ellipse cx="12" cy="14" rx="4" ry="5"/><circle cx="12" cy="7" r="2.5"/><path d="M9 10 6 6V2m9 8 3-4V2M8 12 4 10 2 6m14 6 4-2 2-4M8 14l-4 1-2 4m14-5 4 1 2 4M9 17l-3 2v3m9-5 3 2v3"/>',

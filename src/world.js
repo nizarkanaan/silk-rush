@@ -5,6 +5,7 @@ import { skyparkLayout, skyparkScene } from './skypark.js'
 import { beaconHeight, beaconRoof, beaconTrim } from './beacon.js'
 import { quayLayout, parkLayout, parkScene } from './districts.js'
 import { facadeFinish, paving } from './surfaces.js'
+import { nightMix } from './night.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -98,7 +99,9 @@ export function cityLayout() {
     const chiller = !narrow && rand() < 0.83
     const reservoir = !narrow && detail > 0.55 && rand() < 0.53
     if (peak) return beaconRoof(x, h, z, solid, place)
-    place(detail < 0.26 ? 'Reservoir' : detail < 0.62 ? 'Access' : 'Chiller', x + dx, h, z + dz)
+    // Leave space for the first rescue above the starting web line.
+    const roofX = x === -15 && z === -15 ? x - 6 : x + dx
+    place(detail < 0.26 ? 'Reservoir' : detail < 0.62 ? 'Access' : 'Chiller', roofX, h, z + dz)
     if (chiller) place('Chiller', x - dx, h, z - dz)
     if (reservoir) place('Reservoir', x + dx, h, z - dz)
   }
@@ -277,7 +280,7 @@ function facade(style) {
     }
   }
   grit(c, rand, 22000)
-  return new T.MeshStandardMaterial({
+  const material = new T.MeshStandardMaterial({
     ...facadeFinish(w, h, vertical, style),
     map: texture(c),
     emissiveMap: texture(glow),
@@ -285,6 +288,24 @@ function facade(style) {
     emissiveIntensity: 0.78,
     vertexColors: true,
   })
+  // Mix cool office lights into the existing amber windows. Each illuminated
+  // room keeps the blinds, mullions and silhouettes from the source tile.
+  const colors = [0xff7591, 0x96a9ff, 0x67fafa, 0x56e0ff, 0xe58bff, 0xff9751]
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.night = nightMix
+    shader.uniforms.accent = { value: new T.Color(colors[style]) }
+    shader.fragmentShader =
+      'uniform float night; uniform vec3 accent;\n' +
+      shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+      vec2 cell=floor(vMapUv*vec2(6.,12.));
+      float office=step(.46,fract(dot(cell,vec2(.341,.227))+.08));
+      vec3 neon=mix(totalEmissiveRadiance*1.26,accent*emissiveColor.r*1.25,office);
+      totalEmissiveRadiance=mix(totalEmissiveRadiance,neon,night);`,
+      )
+  }
+  return material
 }
 
 function roofSurface() {
@@ -336,14 +357,16 @@ function streetSurface() {
   return paving(c, texture(c), rand, true)
 }
 
+const brands = [
+  ['NIGHT OWL', '#416c79', '#8ce8d8'],
+  ['SUNBEAM', '#8e4150', '#ffc084'],
+  ['ORBIT', '#444674', '#ffa1bb'],
+  ['THE GROVE', '#23706a', '#ffdc9b'],
+]
+// Canvas rows run opposite to the texture's V coordinate.
+const shopLight = (row) => brands[3 - (row % 4)][2]
 function storefronts() {
   const c = context(1024, 1024)
-  const brands = [
-    ['NIGHT OWL', '#416c79', '#8ce8d8'],
-    ['SUNBEAM', '#8e4150', '#ffc084'],
-    ['ORBIT', '#444674', '#ffa1bb'],
-    ['THE GROVE', '#23706a', '#ffdc9b'],
-  ]
   const rand = randomStream(795)
   brands.forEach(([name, fascia, light], i) => {
     const y = i * 256
@@ -371,12 +394,53 @@ function storefronts() {
     }
   })
   const map = texture(c)
-  return new T.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0xffe6c1, emissiveIntensity: 0.5 })
+  const shop = new T.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0xffe6c1 })
+  shop.onBeforeRender = () => {
+    shop.emissiveIntensity = 0.5 + 0.7 * nightMix.value
+  }
+  return shop
+}
+
+// Bake all the light spilling onto the pavement into one low-res city map.
+// Its second UV set stays fixed while the wet asphalt texture repeats.
+function lightPavement(mesh, lights) {
+  const c = context(512)
+  fill(c, '#000', 0, 0, 512, 512)
+  c.scale(512 / 420, 512 / 420)
+  c.translate(210, 210)
+  c.globalCompositeOperation = 'lighter'
+  for (const [x, z, w, d, color] of lights) {
+    c.save()
+    c.translate(x, z)
+    c.scale(w, d)
+    const glow = c.createRadialGradient(0, 0, 0, 0, 0, 1)
+    glow.addColorStop(0, color)
+    glow.addColorStop(1, color + '00')
+    fill(c, glow, -1, -1, 2, 2)
+    c.restore()
+  }
+  const { geometry, material } = mesh
+  const { position, uv } = geometry.attributes
+  const city = uv.clone()
+  for (let i = 0; i < city.count; i++)
+    city.setXY(i, 0.5 + position.getX(i) / 420, 0.5 - position.getZ(i) / 420)
+  geometry.setAttribute('uv1', city)
+  material.emissive.set(0xffffff)
+  material.emissiveMap = texture(c)
+  material.emissiveMap.channel = 1
+  material.onBeforeRender = () => {
+    material.emissiveIntensity = 0.23 * nightMix.value
+  }
 }
 
 // Batch architectural faces by material. Vertex tint suggests cooler shadow at street level.
-function architecture(scene, { buildings, bridges, ground }) {
+function architecture(scene, { buildings, bridges, ground, modules }) {
   const batches = new Map()
+  const lights = modules.Lamp.map(({ x, z }) => [x, z, 6, 6, '#ffd485'])
+  for (const { x, z, rotation } of modules.Taxi) {
+    const front = Math.cos(rotation)
+    lights.push([x, z + front * 3.4, 2.5, 5, '#ffecb6'], [x, z - front * 2.2, 2, 2, '#fc4066'])
+  }
   const walls = palettes.map((_, i) => facade(i))
   const roof = roofSurface(),
     street = streetSurface(),
@@ -423,6 +487,10 @@ function architecture(scene, { buildings, bridges, ground }) {
     plane(mat, x - w / 2, h / 2, z, d, h, d >= 16 ? 1 : 0.5, v, -Math.PI / 2)
     if (d === 20 && w === 20) {
       const sign = style % 2 ? -1 : 1
+      lights.push(
+        [x, z + sign * 10.5, 11, 5, shopLight(style)],
+        [x - sign * 10.5, z, 5, 11, shopLight(style + 1)],
+      )
       plane(shop, x, 1.68, z + sign * 10.024, 15.3, 3.32, 1, 0.25, sign === 1 ? 0 : Math.PI, (style % 4) / 4)
       plane(
         shop,
@@ -465,6 +533,7 @@ function architecture(scene, { buildings, bridges, ground }) {
   }
   for (const [mat, geometries] of batches) {
     const mesh = new T.Mesh(mergeGeometries(geometries), mat)
+    if (mat === street) lightPavement(mesh, lights)
     mesh.receiveShadow = true
     mesh.castShadow = mat !== street && !mat.isMeshBasicMaterial
     scene.add(mesh)

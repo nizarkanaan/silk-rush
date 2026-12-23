@@ -8,17 +8,22 @@ import { Combo } from './combo.js'
 import { courses, readBest, Run } from './courses.js'
 import { dailyCourse } from './daily.js'
 import { tideCourse, classicTide } from './tide.js'
+import { flightCourse, flightControls, launchFlight } from './flight.js'
 import { Ghost } from './ghost.js'
 import { looks } from './looks.js'
 import { invitation, resultLink } from './share.js'
 import { $, show, tools } from './screens.js'
 import { coach, hud, notify, resetHints } from './hud.js'
-import { sound, unlock, wind } from './sound.js'
-import { destinations } from './map.js'
+import { sound, unlock, wind, music } from './sound.js'
+import { Rescue } from './rescue.js'
+import { summit, destinations } from './map.js'
 
 const options = {
   sensitivity: 1,
   sound: true,
+  music: true,
+  night: false,
+  track: true,
   reduceTilt: false,
   tips: true,
   effects: true,
@@ -53,28 +58,34 @@ let last = performance.now(),
   fallback = false
 const keys = new Set()
 const combo = new Combo()
+const rescue = new Rescue(options.rescued)
+options.flew ||= !!readBest(flightCourse)
 const invite = invitation(new URLSearchParams(location.search))
 options.escaped ||= !!readBest(tideCourse) || !!readBest(classicTide)
-options.raced ||= options.escaped || courses.some((c) => readBest(c))
+options.raced ||= options.flew || options.escaped || courses.some((c) => readBest(c))
 function availableLooks() {
   return looks.filter(
     ({ id }) =>
       id === 'gold' ||
       (id === 'bloom' && options.raced) ||
       (id === 'volt' && combo.best >= 1000) ||
-      (id === 'riptide' && options.escaped),
+      (id === 'riptide' && options.escaped) ||
+      (id === 'eclipse' && options.flew) ||
+      (id === 'frost' && rescue.complete),
   )
 }
 if (!availableLooks().some((look) => look.id === options.look)) options.look = 'gold'
 const active = () => page === 'countdown' || page === 'playing'
 const precision = () => run?.course.type === 'Precision'
 const survival = () => run?.course.type === 'Survival'
+const flight = () => run?.course === flightCourse
 let district = destinations[0]
 function menu() {
   show(page, run, options, back, {
     map: stage?.map,
     position: p?.p,
     combo,
+    rescue,
     available: availableLooks(),
     invite,
   })
@@ -87,6 +98,7 @@ function change(name) {
     if (p?.web) p.release(p.web.kind)
     if (['pause', 'map', 'result'].includes(name) && options.effects) stage?.pause(rig)
     wind(0)
+    music({ active: false })
     keys.clear()
     if (document.pointerLockElement) document.exitPointerLock()
   }
@@ -135,12 +147,17 @@ function resume(needCapture = true) {
 function reset() {
   p.reset(run?.spawn ?? district.pose)
   combo.reset()
+  rescue.reset(p.p)
   stage.moths.reset(p.p)
   if (survival()) stage.tideMoth.reset(p.p, run.time === 0)
   if (!run && district.pose === HOME) p.facing.applyAxisAngle(UP, 0.55)
   let pitch = run ? -0.11 : district.pitch
   if (precision()) pitch = run.index ? 0.995 : 0.57
   if (run?.course.id === 'spire' || survival()) pitch = -0.06
+  if (flight()) {
+    launchFlight(run, p)
+    pitch = run.index < 7 ? -0.32 : -0.17
+  }
   rig.reset(pitch)
   refreshAim()
 }
@@ -148,6 +165,7 @@ function start(course, instant = false) {
   combo.moths = 0
   district = destinations[0]
   run = course ? new Run(course) : null
+  rig.night = Number(flight() || options.night)
   remaining = course && !instant ? 3 : 0
   acc = 0
   resetHints()
@@ -170,6 +188,8 @@ async function init() {
   stage.setLook(options.look)
   p = new Crawler(stage.boxes)
   rig = new Orbit(p, options)
+  rig.rescue = rescue
+  rig.night = Number(options.night)
   stage.resize(rig.camera)
   reset()
   stage.draw(p, rig, null, 1)
@@ -208,7 +228,7 @@ document.addEventListener('click', async (e) => {
   }
   playSound('ui')
   if (id === 'full') return full()
-  if (id === 'explore' || id.startsWith('race-') || ['tide', 'daily', 'accept'].includes(id)) {
+  if (id === 'explore' || id.startsWith('race-') || ['flight', 'tide', 'daily', 'accept'].includes(id)) {
     // Both requests need the original click. Fullscreen consumes activation,
     // so capture first, even when the city is still loading.
     launching = true
@@ -227,6 +247,7 @@ document.addEventListener('click', async (e) => {
     }
     if (id === 'accept') return start(invite.course)
     if (id === 'daily') return start(dailyCourse())
+    if (id === 'flight') return start(flightCourse)
     if (id === 'tide') return start(tideCourse)
     return start(id === 'explore' ? null : courses[Number(id.slice(5))])
   }
@@ -254,10 +275,10 @@ document.addEventListener('click', async (e) => {
   if (id === 'map' && !run) change('map')
   if (id === 'close-map') closeMap()
   if (id.startsWith('travel-') && page === 'map') {
-    district = destinations[Number(id.slice(7))]
+    district = id === 'travel-peak' ? summit : destinations[Number(id.slice(7))]
     reset()
     resume()
-    notify(district.name)
+    notify(district === summit ? 'Run off the edge · Hold V to glide' : district.name)
     draw(1 / 60)
   }
   if (id === 'back') change(back)
@@ -274,7 +295,8 @@ document.addEventListener('input', (e) => {
     options.sensitivity = +el.value
     $('#sval').textContent = options.sensitivity.toFixed(1) + '×'
   } else if (el.type === 'checkbox') options[el.id] = el.checked
-  if (el.id === 'effects') redrawMenu()
+  if (el.id === 'night' && rig && !flight()) rig.night = Number(options.night)
+  if (el.id === 'effects' || el.id === 'night') redrawMenu()
   save()
 })
 
@@ -294,7 +316,7 @@ canvas.addEventListener('mousedown', (e) => {
     capture()
     return
   }
-  if (page !== 'playing' || (e.button !== 0 && e.button !== 2)) return
+  if (page !== 'playing' || flight() || (e.button !== 0 && e.button !== 2)) return
   const kind = e.button === 0 ? 'swing' : 'zip'
   const error = p.fire(kind, aim)
   if (error) {
@@ -354,8 +376,13 @@ document.addEventListener('keydown', (e) => {
     rig.first = !rig.first
     coach(7)
   }
+  if (key === 'KeyN' && !flight() && !e.ctrlKey && !e.metaKey) {
+    options.night = !options.night
+    notify(options.night ? 'Moonlight' : 'Sunset', 1)
+    save()
+  }
   if (page === 'countdown') return
-  if (key === 'KeyQ') {
+  if (key === 'KeyQ' && !flight()) {
     const error = beginSling(p, aim)
     if (error) notify(error, 1, true)
     playSound(error ? 'error' : 'draw')
@@ -366,6 +393,7 @@ document.addEventListener('keydown', (e) => {
     reset()
     notify(run ? 'Checkpoint reset' : district.name, 0.75)
   }
+  if (flight()) return
   if (key === 'KeyE') {
     const approaching = ['KeyW', 'KeyS', 'KeyA', 'KeyD'].some((k) => keys.has(k))
     if (p.wall || p.web || !approaching || p.n.y !== 1) notify(p.toggle())
@@ -402,11 +430,27 @@ function step() {
   if (sprint && keys.has('Space') && (x || y)) coach(2)
   const dive = keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('KeyX')
   const ready = p.web?.perfect
-  const action = p.step(STEP, { x, y, sprint, dive, jump: keys.has('Space'), attach: keys.has('KeyE') })
+  const soaring = p.gliding
+  if (flight() && x) rig.turn((x * 5.4) / options.sensitivity, 0)
+  const action = p.step(
+    STEP,
+    flight()
+      ? flightControls(run, p)
+      : {
+          x,
+          y,
+          sprint,
+          dive,
+          jump: keys.has('Space'),
+          attach: keys.has('KeyE'),
+          glide: !run && keys.has('KeyV'),
+        },
+  )
+  if (p.gliding && !soaring) playSound('wings')
   if (p.web?.perfect && !ready) playSound('ready')
   if (action === 'kick') playSound('jump')
   if (action === 'jump' || action === 'vault') playSound('bound')
-  if (p.outside && !survival()) {
+  if (p.outside && !survival() && !flight()) {
     const water = p.p.y < 0
     reset()
     notify(water ? 'Back on dry land' : 'City edge · Returned to safety')
@@ -416,21 +460,35 @@ function step() {
     const catches = stage.moths.step(STEP, p.p)
     for (let i = 0; i < catches; i++) combo.add('Moth caught')
     if (catches) playSound('moth')
+    if (rescue.step(STEP, p.p, stage.boxes)) {
+      options.rescued = rescue.saved
+      save()
+      playSound('rescue')
+      combo.add('Spiderling saved')
+    }
   } else if (survival() && stage.tideMoth.step(STEP, p.p) && !run.caughtAt) {
     run.caughtAt = run.time
     playSound('moth')
     notify('Gold moth · Flood paused for 2s')
   }
   if (p.arrived && !precision() && rig.pitch > 0.36) rig.settlePitch = 0.12
-  const event = run?.step(STEP, p.p, p.arrived, p.outside)
+  const crash = flight() && (p.grounded || !!p.wall)
+  const event = run?.step(STEP, p.p, p.arrived, p.outside || crash)
   if (run) run.ghost.record(run.time, p)
+  if (event === 'miss') {
+    reset()
+    notify(run.misses === 1 ? 'Missed · Two chances left' : 'Last chance!', 1, true)
+    playSound('error')
+    return
+  }
   if (event) {
-    playSound(event)
+    playSound(event === 'gate' && run.centered ? 'perfect' : event)
     if (run.finished) {
       if (!run.failed) {
         if (run.time === run.best) run.ghost.save()
         const previous = availableLooks()
         options.raced = true
+        if (flight()) options.flew = true
         if (survival()) options.escaped = true
         run.unlocked = availableLooks()
           .filter((l) => !previous.includes(l))
@@ -446,13 +504,18 @@ function step() {
       rig.settlePitch = 0.995
     }
     const delta = run.ghost.checkpoint()
-    let detail = ' cleared'
+    let detail = flight() ? '' : ' cleared'
     if (options.ghost && delta !== null)
       detail =
         delta === 0
           ? ' · Level with ghost'
           : ' · ' + Math.abs(delta).toFixed(2) + 's ' + (delta < 0 ? 'ahead' : 'behind')
-    notify('Gate ' + run.index + detail, 0.8)
+    const label = flight()
+      ? run.centered
+        ? 'Bullseye! · ' + run.speed + ' m/s'
+        : 'Ring ' + run.index
+      : 'Gate ' + run.index
+    notify(label + detail, 0.8)
   } else if (precision() && p.arrived) notify('Missed target · R to retry', 1, true)
 }
 
@@ -461,7 +524,17 @@ function refreshAim() {
 }
 function draw(dt) {
   refreshAim()
-  wind(options.sound ? (p.diving ? p.v.length() : p.pace) : 0)
+  const target = Number(flight() || options.night)
+  rig.night += Math.sign(target - rig.night) * Math.min(Math.abs(target - rig.night), dt / 1.8)
+  const speed = page === 'countdown' ? 0 : p.diving ? p.v.length() : p.pace
+  wind(options.sound ? speed : 0)
+  music({
+    active: true,
+    enabled: options.sound && options.music,
+    speed,
+    combo: run ? 0 : combo.multiplier,
+    night: rig.night,
+  })
   hud(dt, rig, aim, run, remaining, locked, fallback, combo)
   stage.draw(p, rig, run, dt)
 }
@@ -497,6 +570,7 @@ window.render_game_to_text = () =>
     unlocked: availableLooks().map((l) => l.id),
     locked,
     fullscreen: !!document.fullscreenElement,
+    night: rig?.night,
     fallback,
     mode: run?.course.name ?? 'Open World',
     axes: 'Y up, X east, -Z north, metres. Origin at downtown crossroads.',
@@ -515,6 +589,7 @@ window.render_game_to_text = () =>
       charge: p.web?.charge,
       perfect: !!p.web?.perfect,
       diving: p.diving,
+      gliding: p.gliding,
     },
     camera: rig && {
       first: rig.first,
@@ -524,6 +599,14 @@ window.render_game_to_text = () =>
     },
     aim: aim?.error ?? coords(aim?.point),
     countdown: remaining,
+    rescue:
+      !run && p
+        ? {
+            saved: rescue.saved,
+            nearest: rescue.nearest(p.p)?.name,
+            position: coords(rescue.nearest(p.p)?.point),
+          }
+        : null,
     combo:
       !run && p
         ? {
@@ -541,6 +624,9 @@ window.render_game_to_text = () =>
       caughtAt: run.caughtAt,
       peak: run.peak,
       failed: run.failed,
+      clean: run.clean,
+      chain: run.chain,
+      misses: run.misses,
       ghost: options.ghost && run.ghost.available,
       ghostPosition: options.ghost ? coords(run.ghost.at(run.time)?.p) : null,
       target: run.target,
