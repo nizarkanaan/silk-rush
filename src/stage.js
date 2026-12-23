@@ -4,6 +4,9 @@ import { createWorld } from './world.js'
 import { basis } from './camera.js'
 import { horizon } from './horizon.js'
 import { RADIUS } from './collision.js'
+import { createLighting } from './lighting.js'
+import { createBreeze } from './breeze.js'
+import { updateSurfaces } from './surfaces.js'
 
 function sunset(scene) {
   scene.fog = new T.Fog(0xd79cac, 45, 184)
@@ -41,7 +44,7 @@ function sunset(scene) {
   )
   scene.add(sky, new T.HemisphereLight(0xffefff, 0xb4a0c2, 1.65))
   const sun = new T.DirectionalLight(0xffd1a4, 2.5)
-  sun.position.set(-68, 48, -95).multiplyScalar(3.2)
+  sun.position.set(-0.715, 0.365, -1).multiplyScalar(318)
   sun.castShadow = true
   sun.shadow.mapSize.set(3072, 3072)
   Object.assign(sun.shadow.camera, { left: -296, right: 296, top: 202, bottom: -130, near: 0.1, far: 755 })
@@ -49,7 +52,7 @@ function sunset(scene) {
   sun.shadow.normalBias = 0.08
   sun.shadow.bias = -0.00025
   scene.add(sun)
-  return sky
+  return { sky, sun }
 }
 
 function makeGate(color) {
@@ -109,9 +112,14 @@ export async function buildStage(canvas) {
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
   renderer.shadowMap.type = T.PCFShadowMap
-  const sky = sunset(scene)
+  const { sky, sun } = sunset(scene)
+  const lighting = createLighting(renderer, sun)
   const skyline = horizon(scene)
   const [world, spider] = await Promise.all([createWorld(scene), createSpider()])
+  const breeze = createBreeze(scene)
+  for (const mesh of scene.children)
+    if (mesh.castShadow && mesh.material?.isMeshStandardMaterial && !mesh.isInstancedMesh)
+      mesh.material.shadowSide = T.DoubleSide
   const shadow = makeShadow()
   // The static shadow map is baked once. A contact decal follows the moving feet.
   spider.root.traverse((child) => {
@@ -122,8 +130,8 @@ export async function buildStage(canvas) {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-        float rim = pow(1. - max(0.,dot(normal,normalize(vViewPosition))),3.);
-        outgoingLight += vec3(.45,.19,.045)*rim*(.25+.75*max(0.,normal.y));
+        float rim = pow(1. - clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6);
+        outgoingLight += mix(vec3(.16,.13,.26),vec3(.95,.41,.082),smoothstep(-.45,.82,normal.y))*rim;
         #include <opaque_fragment>
       `,
       )
@@ -140,8 +148,11 @@ export async function buildStage(canvas) {
   const temp = new T.Vector3()
 
   function resize(camera) {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6))
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio, 1.6, Math.sqrt(2400000 / (innerWidth * innerHeight))),
+    )
     renderer.setSize(innerWidth, innerHeight, false)
+    lighting.resize(canvas.width, canvas.height)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   }
@@ -150,7 +161,10 @@ export async function buildStage(canvas) {
     const cam = rig.camera
     sky.position.copy(cam.position)
     sky.material.uniforms.drift.value += dt * 0.025
-    skyline(cam, dt)
+    const effects = rig.options.effects
+    skyline(cam, dt, p.p, effects)
+    updateSurfaces(dt, p.p, effects)
+    breeze(cam, dt, p.p, effects)
     const rot = basis(p.facing, p.n)
     spider.root.position.copy(p.p).addScaledVector(p.n, -RADIUS + 0.012)
     spider.root.quaternion.slerp(rot, 1 - Math.exp(-dt * 30))
@@ -158,6 +172,8 @@ export async function buildStage(canvas) {
     spider.animate(dt, p.v.length(), p.grounded, p.web?.kind)
     shadow.visible = rig.showBody && p.grounded
     shadow.position.copy(spider.root.position)
+    // Leave clearance for raised walkways and roof trim beneath the feet.
+    if (p.n.y === 1) shadow.position.y += 0.053
     shadow.quaternion.copy(rot)
     silk.visible = anchor.visible = !!p.web
     if (p.web) {
@@ -188,7 +204,9 @@ export async function buildStage(canvas) {
       }
     })
     world.update(dt, p.p)
-    renderer.render(scene, cam)
+    if (effects) lighting.draw(scene, cam, rig.options.reduceTilt ? 0 : rig.widen)
+    else renderer.render(scene, cam)
   }
-  return { boxes: world.boxes, map: world.map, draw, resize }
+  const pause = (rig) => lighting.pause(rig.first ? 9 : Math.max(1, rig.distance))
+  return { boxes: world.boxes, map: world.map, draw, resize, pause }
 }

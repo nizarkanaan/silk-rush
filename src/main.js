@@ -9,7 +9,7 @@ import { coach, hud, notify, resetHints } from './hud.js'
 import { sound, unlock, wind } from './sound.js'
 import { destinations } from './map.js'
 
-const options = { sensitivity: 1, sound: true, reduceTilt: false, tips: true }
+const options = { sensitivity: 1, sound: true, reduceTilt: false, tips: true, effects: true }
 const prefsKey = 'silk-rush.options.v1'
 try {
   Object.assign(options, JSON.parse(localStorage.getItem(prefsKey)))
@@ -45,6 +45,7 @@ function change(name) {
   page = name
   if (!active()) {
     if (p?.web) p.release(p.web.kind)
+    if (['pause', 'map', 'result'].includes(name) && options.effects) stage?.pause(rig)
     wind(0)
     keys.clear()
     if (document.pointerLockElement) document.exitPointerLock()
@@ -124,8 +125,16 @@ loading = init().catch((e) => {
   $('#screen').innerHTML =
     '<div class="panel"><h1>City unavailable</h1><p>Check WebGL 2 support and reload to try again.</p></div>'
 })
+function redrawMenu() {
+  if (!rig || !$('#screen').classList.contains('overlay')) return
+  stage.draw(p, rig, run, 0)
+  if (options.effects) stage.pause(rig)
+  $('#screen').classList.toggle('focused', options.effects)
+}
 window.addEventListener('resize', () => {
-  if (rig) stage.resize(rig.camera)
+  if (!rig) return
+  stage.resize(rig.camera)
+  redrawMenu()
 })
 function full() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
@@ -179,6 +188,7 @@ document.addEventListener('input', (e) => {
     options.sensitivity = +el.value
     $('#sval').textContent = options.sensitivity.toFixed(1) + '×'
   } else if (el.type === 'checkbox') options[el.id] = el.checked
+  if (el.id === 'effects') redrawMenu()
   save()
 })
 

@@ -222,6 +222,9 @@ canvas,
   background: linear-gradient(100deg, #090a1af7 8%, #0c0b2199 63%, #14122544);
   backdrop-filter: blur(7px);
 }
+.overlay.focused {
+  backdrop-filter: none;
+}
 .panel {
   width: min(42vw, 69vh, 635px);
   font-size: clamp(14px, min(1.27vw, 2.05vh), 22px);

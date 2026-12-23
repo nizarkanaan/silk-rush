@@ -35,7 +35,15 @@ For a long swing, approach a roof edge at speed. Aim high and slightly to one si
 | Esc | Pause, resume or go back |
 | F | Toggle fullscreen |
 
-Selecting a mode requests pointer lock. If the browser declines, **middle-drag** or use the **arrow keys** to look. Left and right clicks still operate both webs. Losing focus or mouse capture pauses play. Use Settings for look sensitivity, reduced camera tilt, sound effects and movement tips. Reduced tilt also disables the field-of-view change at speed.
+Selecting a mode requests pointer lock. If the browser declines, **middle-drag** or use the **arrow keys** to look. Left and right clicks still operate both webs. Losing focus or mouse capture pauses play. Use Settings for look sensitivity, camera comfort, graphics, sound effects and movement tips.
+
+## Graphics
+
+**Enhanced graphics** is on by default. Switch it off in Settings if frame rate drops. This skips the atmospheric and lens passes, mirrored water, moving dust and petals, canopy motion, rooftop parallax and puddle reflections. Surface textures, static shadows, the spider's rim light and the distant fog stay visible.
+
+- **Reduce camera tilt** softens rotations and disables speed-based widening, peripheral blur and color separation. Depth-of-field blur appears only behind menus. The reticle and timers stay sharp.
+- Visit **Sunburst Bridge** for light shafts. Run onto the deck and look left over the edge for the reflections. **Lantern Park** has falling petals and wind in the trees. At the start of **Underpass Loop**, step into the puddle beside the centerline to send ripples across it.
+- The scene uses WebGL 2. Rendering is capped at about 2.4 million pixels. Devices that support floating-point color targets use a higher dynamic range for glow and highlights.
 
 ## Exploring the city
 
@@ -114,6 +122,8 @@ For the last command, leave `npm run dev` running in another terminal or set `GA
 
 - `movement.js`, `collision.js` and `web.js` run fixed 120 Hz physics with swept collision volumes, a moving surface frame and unilateral rope tension. The camera uses separate clearance sweeps in `camera.js`.
 - `stage.js`, `world.js`, `horizon.js` and `spider.js` render the scene. The engine batches architecture, instances repeated modules, caches a static shadow map and uses a contact shadow under the moving spider. `pigeons.js` animates the rooftop birds in one instanced draw.
+- `lighting.js` integrates sunlight through the shadow map, computes screen-space ambient occlusion and estimates one bounce of diffuse light from nearby visible surfaces. It uses half-resolution air and shading buffers, quarter-resolution bloom, and an original 24³ color grading lookup table. The final pass also traces wet street reflections.
+- `surfaces.js` generates normal, roughness and metallic maps, painted wear, wet patches and close-range relief. `breeze.js` drives particles and tree motion on the GPU. `reflections.js` uses a 448 × 256 planar reflection near visible water, capped at 24 updates per second in motion and four when still.
 - `districts.js`, `viaduct.js` and `skypark.js` add the port, terraces, suspension bridge and rooftop walks. `map.js` draws the island from the same footprints the game uses for traversal.
 - `courses.js` owns checkpoints, times and records. `main.js` coordinates input, pause, reset and the frame loop. `screens.js` and `hud.js` handle menus and gameplay feedback.
 
@@ -123,5 +133,6 @@ The Node suite drives each course in both views and checks ground, wall, roof, c
 
 - The spider and buildings use exaggerated game scale. Major surfaces use axis-aligned collision boxes. Rounded tanks and foliage are approximations. Thin bridge cables, crane rigging and decorative trim are visual details. Aim at the towers, beams or decks for web anchors. Individual feet can overhang a sharp corner while the body remains supported.
 - The camera pulls close and hides the body when obstructed or aimed steeply away from a surface. Reduced tilt softens rotation but wall and ceiling transitions still change the view.
+- Local bounce light and wet street reflections depend on what the camera sees. Off-screen buildings can disappear from puddles. The bay uses a separate mirrored view. Narrow objects and animated foliage can differ slightly from their cached shadows.
 - The city has a fixed boundary. Crossing it or falling out returns you to a safe point. Web lines pull directly to one anchor and do not wrap around intervening buildings.
 - Automated browser checks exercised Chromium's fallback controls because the test browser denied native pointer lock. Native captured mouse movement still needs a manual check in a browser that grants it.

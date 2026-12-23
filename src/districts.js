@@ -94,6 +94,7 @@ export function parkScene(scene) {
   }
   function batch(parts, geo, material) {
     const mesh = new T.InstancedMesh(geo, material, parts.length)
+    if (parts === blossoms) mesh.name = 'Blossoms'
     const m = new T.Matrix4(),
       color = new T.Color()
     parts.forEach(([tint, x, y, z, w, h, d], i) => {

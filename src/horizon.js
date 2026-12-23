@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { tidalWater } from './reflections.js'
 
 // A distant, non-interactive skyline across the water. The entire strip fits
 // on one cylinder, beyond the city's playable blocks and the reach of silk.
@@ -61,42 +62,11 @@ export function horizon(scene) {
   )
   skyline.renderOrder = -3
   skyline.position.y = 42
-  const sea = new T.Mesh(
-    new T.CircleGeometry(275, 64).rotateX(-Math.PI / 2),
-    new T.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
-      vertexShader: `
-        varying vec3 point;
-        void main() {
-          point=(modelMatrix*vec4(position,1.)).xyz;
-          gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
-        }`,
-      fragmentShader: `
-        varying vec3 point;
-        uniform float time;
-        void main() {
-          vec2 p=point.xz;
-          vec2 delta=p-cameraPosition.xz;
-          float d=length(delta);
-          vec2 s=normalize(vec2(-.715,-1.));
-          float x=dot(p,vec2(s.y,-s.x)), z=dot(p,s);
-          float ripple=sin(z*5.+sin(x*1.4+time)+time*2.)*.5+
-            sin(z*12.+cos(x+z*.5+time*.72)-time*2.1)*.35;
-          float light=smoothstep(.89,.998,dot(s,delta/max(d,.001))+ripple*.034);
-          vec3 water=mix(vec3(.025,.085,.16),vec3(.28,.115,.24),clamp(d/90.,0.,1.));
-          water+=.032*ripple+vec3(1.,.42,.13)*light*(.32+smoothstep(.35,.65,ripple));
-          gl_FragColor=vec4(mix(water,vec3(.67,.34,.40),smoothstep(40.,170.,d)),1.);
-          #include <colorspace_fragment>
-        }`,
-    }),
-  )
-  sea.position.y = -1
-  scene.add(skyline, sea)
-  return (camera, dt) => {
-    sea.material.uniforms.time.value += dt
+  scene.add(skyline)
+  const water = tidalWater(scene)
+  return (camera, dt, player, effectsEnabled) => {
     skyline.position.x = camera.position.x * 0.87
     skyline.position.z = camera.position.z * 0.87
-    sea.position.x = camera.position.x
-    sea.position.z = camera.position.z
+    water(camera, dt, player, effectsEnabled)
   }
 }

@@ -60,6 +60,7 @@ export function show(page, run, options, previous, map, position) {
   $('#tools').hidden = game
   screen.hidden = game
   screen.className = backdrop ? 'overlay' : page === 'home' ? '' : 'shade'
+  if (backdrop && options.effects) screen.classList.add('focused')
   if (game) {
     screen.innerHTML = ''
     $('#mode').innerHTML = run
@@ -99,6 +100,7 @@ export function show(page, run, options, previous, map, position) {
     <input type="range" id="sens" min=".3" max="2.5" step=".1" value="${options.sensitivity}">
     ${[
       ['reduceTilt', 'Reduce camera tilt'],
+      ['effects', 'Enhanced graphics'],
       ['sound', 'Sound effects'],
       ['tips', 'Movement tips'],
     ]

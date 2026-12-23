@@ -3,6 +3,7 @@ import { rooftopPigeons } from './pigeons.js'
 import { viaductLayout, viaductScene } from './viaduct.js'
 import { skyparkLayout, skyparkScene } from './skypark.js'
 import { quayLayout, parkLayout, parkScene } from './districts.js'
+import { facadeFinish, paving } from './surfaces.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -219,6 +220,8 @@ function facade(style) {
       }
   }
   const vertical = style === 0 || style === 4
+  const w = [71, 74, 118, 91, 79, 87][style],
+    h = vertical ? 98 : 78
   for (let y = 0; y < 1536; y += 128) {
     if (!vertical) {
       fill(c, shadow, 0, y, 768, 8)
@@ -231,8 +234,6 @@ function facade(style) {
         fill(c, trim, x + 3, y, 14, 128)
         fill(c, wall, x + 7, y, 9, 128)
       }
-      const w = [71, 74, 118, 91, 79, 87][style],
-        h = vertical ? 98 : 78
       const px = x + (128 - w) / 2 + (vertical ? 10 : 0),
         py = y + (128 - h) / 2
       fill(c, '#15153342', px - 6, py - 5, w + 15, h + 21)
@@ -269,7 +270,8 @@ function facade(style) {
     }
   }
   grit(c, rand, 22000)
-  return new T.MeshLambertMaterial({
+  return new T.MeshStandardMaterial({
+    ...facadeFinish(w, h, vertical, style),
     map: texture(c),
     emissiveMap: texture(glow),
     emissive: 0xffebc8,
@@ -292,7 +294,7 @@ function roofSurface() {
         fill(c, '#32395513', x + rand() * 118, y + rand() * 126, rand() * 9, rand() * 3)
     }
   grit(c, rand, 36000)
-  return new T.MeshLambertMaterial({ map: texture(c) })
+  return paving(c, texture(c), rand, false)
 }
 
 function streetSurface() {
@@ -322,8 +324,9 @@ function streetSurface() {
     fill(c, g, -336, -415, 672, 96)
   }
   c.resetTransform()
-  grit(c, randomStream(33), 42000)
-  return new T.MeshLambertMaterial({ map: texture(c) })
+  const rand = randomStream(33)
+  grit(c, rand, 42000)
+  return paving(c, texture(c), rand, true)
 }
 
 function storefronts() {
