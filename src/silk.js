@@ -66,6 +66,13 @@ export function silkMotion(root) {
     pose.pull = damp(pose.pull, load, 13, dt)
     pose.flick = smoothstep(age, 0, 0.055) * (1 - smoothstep(age, 0.055, 0.19))
 
+    if (web.kind === 'sling') {
+      // Keep the feet planted while the abdomen lifts to draw both lines.
+      drift.copy(axis).projectOnPlane(p.n)
+      if (drift.lengthSq() > 0.001) target.copy(basis(drift.normalize().negate(), p.n))
+      return
+    }
+
     // Lead with the chest across the arc while the tail follows the anchor.
     tilt.set(
       -0.24 + 0.48 * pose.rise - 0.2 * pose.flick + 0.09 * pose.pull,

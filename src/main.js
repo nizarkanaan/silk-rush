@@ -3,6 +3,8 @@ import { buildStage } from './stage.js'
 import { Crawler, HOME, STEP, UP } from './movement.js'
 import { Orbit } from './camera.js'
 import { aimWeb } from './web.js'
+import { beginSling, launchSling } from './slingshot.js'
+import { Combo } from './combo.js'
 import { courses, Run } from './courses.js'
 import { $, show, tools } from './screens.js'
 import { coach, hud, notify, resetHints } from './hud.js'
@@ -36,6 +38,7 @@ let last = performance.now(),
   locked = false,
   fallback = false
 const keys = new Set()
+const combo = new Combo()
 const active = () => page === 'countdown' || page === 'playing'
 const precision = () => run?.course.type === 'Precision'
 let district = destinations[0]
@@ -50,7 +53,7 @@ function change(name) {
     keys.clear()
     if (document.pointerLockElement) document.exitPointerLock()
   }
-  show(name, run, options, back, stage?.map, p?.p)
+  show(name, run, options, back, stage?.map, p?.p, combo)
 }
 change('home')
 
@@ -94,6 +97,8 @@ function resume() {
 
 function reset() {
   p.reset(run?.spawn ?? district.pose)
+  combo.reset()
+  stage.moths.reset(p.p)
   if (!run && district.pose === HOME) p.facing.applyAxisAngle(UP, 0.55)
   let pitch = run ? -0.11 : district.pitch
   if (precision()) pitch = run.index ? 0.995 : 0.57
@@ -102,6 +107,7 @@ function reset() {
   refreshAim()
 }
 function start(course) {
+  combo.moths = 0
   district = destinations[0]
   run = course ? new Run(course) : null
   remaining = course ? 3 : 0
@@ -220,10 +226,25 @@ canvas.addEventListener('mousedown', (e) => {
   coach(kind === 'swing' ? 3 : 4)
 })
 window.addEventListener('mouseup', (e) => {
-  if (e.button === 0) p?.release('swing')
+  if (e.button === 0) {
+    const perfect = p?.web?.perfect
+    if (p?.release('swing', true) && perfect) {
+      if (!run) combo.add('Perfect release')
+      notify('Perfect release!', 0.7)
+      playSound('perfect')
+    }
+  }
   if (e.button === 2) p?.release('zip')
 })
-document.addEventListener('keyup', (e) => keys.delete(e.code))
+document.addEventListener('keyup', (e) => {
+  keys.delete(e.code)
+  if (e.code === 'KeyQ' && page === 'playing' && p.web?.kind === 'sling') {
+    const charged = p.web.charge > 0.3
+    launchSling(p)
+    if (!run && charged) combo.add('Slingshot')
+    playSound('launch')
+  }
+})
 document.addEventListener('keydown', (e) => {
   const key = e.code
   if (e.repeat) return
@@ -244,6 +265,11 @@ document.addEventListener('keydown', (e) => {
     coach(7)
   }
   if (page === 'countdown') return
+  if (key === 'KeyQ') {
+    const error = beginSling(p, aim)
+    if (error) notify(error, 1, true)
+    playSound(error ? 'error' : 'draw')
+  }
   if (key === 'KeyR') {
     reset()
     notify(run ? 'Checkpoint reset' : district.name, 0.75)
@@ -252,7 +278,9 @@ document.addEventListener('keydown', (e) => {
     const approaching = ['KeyW', 'KeyS', 'KeyA', 'KeyD'].some((k) => keys.has(k))
     if (p.wall || p.web || !approaching || p.n.y !== 1) notify(p.toggle())
   }
+  const kicking = !!p.wall
   if (key === 'Space' && p.jump()) {
+    if (!run && kicking) combo.add('Wall kick')
     playSound('jump')
     coach(1)
   }
@@ -280,13 +308,22 @@ function step() {
   const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight')
   if (sprint && (x || y)) coach(0)
   if (sprint && keys.has('Space') && (x || y)) coach(2)
-  const action = p.step(STEP, { x, y, sprint, jump: keys.has('Space'), attach: keys.has('KeyE') })
+  const dive = keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('KeyX')
+  const ready = p.web?.perfect
+  const action = p.step(STEP, { x, y, sprint, dive, jump: keys.has('Space'), attach: keys.has('KeyE') })
+  if (p.web?.perfect && !ready) playSound('ready')
   if (action === 'kick') playSound('jump')
   if (action === 'jump' || action === 'vault') playSound('bound')
   if (p.outside) {
     const water = p.p.y < 0
     reset()
     notify(water ? 'Back on dry land' : 'City edge · Returned to safety')
+  }
+  if (!run) {
+    combo.step(STEP, p, action)
+    const catches = stage.moths.step(STEP, p.p)
+    for (let i = 0; i < catches; i++) combo.add('Moth caught')
+    if (catches) playSound('moth')
   }
   if (p.arrived && !precision() && rig.pitch > 0.36) rig.settlePitch = 0.12
   const event = run?.step(STEP, p.p, p.arrived)
@@ -307,8 +344,8 @@ function refreshAim() {
 }
 function draw(dt) {
   refreshAim()
-  wind(options.sound ? p.pace : 0)
-  hud(dt, rig, aim, run, remaining, locked, fallback)
+  wind(options.sound ? (p.diving ? p.v.length() : p.pace) : 0)
+  hud(dt, rig, aim, run, remaining, locked, fallback, combo)
   stage.draw(p, rig, run, dt)
 }
 function advance(seconds) {
@@ -354,6 +391,10 @@ window.render_game_to_text = () =>
       wall: coords(p.wall?.normal) ?? null,
       web: p.web?.kind ?? null,
       anchor: coords(p.web?.point),
+      anchors: p.web?.anchors?.map(coords),
+      charge: p.web?.charge,
+      perfect: !!p.web?.perfect,
+      diving: p.diving,
     },
     camera: rig && {
       first: rig.first,
@@ -363,6 +404,17 @@ window.render_game_to_text = () =>
     },
     aim: aim?.error ?? coords(aim?.point),
     countdown: remaining,
+    combo:
+      !run && p
+        ? {
+            label: combo.label,
+            score: combo.score,
+            multiplier: combo.multiplier,
+            best: combo.best,
+            moths: combo.moths,
+            nearest: coords(stage.moths.nearest(p.p)),
+          }
+        : null,
     challenge: run && {
       next: coords(run.course.gates[run.index]?.center),
       gates: run.course.gates.length,

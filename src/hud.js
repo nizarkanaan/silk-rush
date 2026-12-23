@@ -1,12 +1,15 @@
 import { $, clock } from './screens.js'
 import { icon } from './icons.js'
 import { MAX_RUN, SPRINT } from './movement.js'
+import { LINK_TIME } from './combo.js'
 
 const reticle = $('#reticle'),
   marker = $('#marker'),
   feedback = $('#message'),
   timer = $('#clock')
 const countdown = $('#counter'),
+  streak = $('#combo'),
+  cue = $('#cue'),
   tips = $('#onboard'),
   motion = $('#motion'),
   meter = $('#status i'),
@@ -20,6 +23,9 @@ const hints = [
   'Hold the zip until you arrive to grip the surface &nbsp; · &nbsp; Sprint to keep moving',
   'Sprint to vault low obstacles &nbsp; · &nbsp; Hold <kbd>E</kbd> to wrap over roof edges',
   '<kbd>C</kbd> Switch view &nbsp; <kbd>R</kbd> Reset &nbsp; <kbd>Esc</kbd> Pause',
+  'Hold <kbd>Q</kbd> on a roof to draw two webs &nbsp; · &nbsp; Release to slingshot',
+  'Hold <kbd>X</kbd> or <kbd>Ctrl</kbd> in the air to dive, then swing',
+  'Catch gold moths and link different moves before the combo bar runs out',
 ]
 let life = 0,
   elapsed = 0,
@@ -40,6 +46,8 @@ export function coach(i) {
 }
 
 function motionLabel(p, fast) {
+  if (p.diving) return 'Diving'
+  if (p.web?.kind === 'sling') return 'Slingshot'
   if (p.web) return p.web.kind === 'swing' ? 'Swinging' : 'Zipping'
   if (p.wall) return p.grounded ? 'At wall' : 'Wall slide'
   if (!p.grounded) return 'Airborne'
@@ -48,18 +56,46 @@ function motionLabel(p, fast) {
   return fast ? 'Sprinting' : 'Crawling'
 }
 
-export function hud(dt, rig, hit, run, remaining, locked, fallback) {
+export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
   const p = rig.player
-  reticle.className = p.web ? 'fired' : hit.error ? '' : 'valid'
+  const sling = p.web?.kind === 'sling'
+  const perfect = p.web?.perfect
+  const charge = p.web?.charge
+  reticle.className = perfect || charge === 1 ? 'ready' : p.web ? 'fired' : hit.error ? '' : 'valid'
+  cue.hidden = !sling && !perfect
+  if (!cue.hidden)
+    cue.textContent = perfect
+      ? 'Release!'
+      : charge === 1
+        ? 'Release Q!'
+        : 'Draw · ' + Math.floor(charge * 100) + '%'
+  streak.hidden = !!run || !combo.time
+  if (!streak.hidden) {
+    const result = combo.score + combo.label
+    if (streak.dataset.score !== result) {
+      streak.dataset.score = result
+      streak.querySelector('strong').textContent = '×' + combo.multiplier
+      streak.querySelector('b').textContent = combo.score.toLocaleString() + ' pts'
+      streak.querySelector('small').textContent = combo.label
+    }
+    streak.querySelector('i').style.transform = 'scaleX(' + combo.time / LINK_TIME + ')'
+  }
+  if (!run && combo.moths) {
+    const tally = $('#caught')
+    const label = combo.moths + (combo.moths === 1 ? ' moth' : ' moths')
+    tally.hidden = false
+    if (tally.textContent !== label) tally.textContent = label
+  }
   feedback.hidden = (life -= dt) <= 0
   countdown.hidden = remaining <= 0
   if (remaining > 0) countdown.textContent = Math.ceil(remaining)
-  const speed = Math.round(p.pace)
+  const travel = p.diving ? p.v.length() : p.pace
+  const speed = Math.round(travel)
   const state = motionLabel(p, speed >= SPRINT)
   const label = state + '  •  ' + (rig.first ? 'First person' : 'Third person')
   if (motion.textContent !== label) motion.textContent = label
   if (pace.textContent !== String(speed)) pace.textContent = speed
-  meter.style.transform = 'scaleX(' + Math.min(1, p.pace / MAX_RUN) + ')'
+  meter.style.transform = 'scaleX(' + Math.min(1, travel / MAX_RUN) + ')'
   let tip = ''
   if (run) {
     const g = run.course.gates[run.index]
@@ -100,13 +136,15 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback) {
     elapsed += dt
     if (elapsed > 6) coach(hint)
     tip = hints[hint] ?? ''
+    if (hint === 0 && !combo.moths && p.grounded && !p.web) tip = 'Chase gold moths &nbsp; · &nbsp; ' + tip
   }
+  if (rig.options.tips && p.web?.kind === 'swing')
+    tip = 'Release <kbd>Left mouse</kbd> on the gold flash for a boost'
+  if (rig.options.tips && sling) tip = 'Release <kbd>Q</kbd> to launch &nbsp; · &nbsp; <kbd>E</kbd> Cancel'
   if (p.wall && rig.options.tips)
     tip = '<kbd>Space</kbd> Wall jump · Hold for height &nbsp; · &nbsp; <kbd>E</kbd> Climb'
   if (!locked && !fallback) tip = 'Click the city to capture the mouse &nbsp; · &nbsp; <kbd>Esc</kbd> Pause'
-  if (fallback && tip === hints[0])
-    tip =
-      '<kbd>WASD</kbd> Crawl &nbsp; <kbd>Shift</kbd> Sprint &nbsp; <kbd>Arrows</kbd> or middle-drag to look'
+  if (fallback && tip.includes(hints[0])) tip = tip.replace('<kbd>Mouse</kbd> Look', '<kbd>Arrows</kbd> Look')
   if (fallback && run && remaining > 0) tip += ' &nbsp; · &nbsp; Arrows to look'
   tips.hidden = !tip
   if (tips.innerHTML !== tip) tips.innerHTML = tip

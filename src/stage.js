@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { createSpider } from './spider.js'
+import { createMoths } from './moths.js'
 import { createWorld } from './world.js'
 import { horizon } from './horizon.js'
 import { RADIUS } from './collision.js'
@@ -115,6 +116,7 @@ export async function buildStage(canvas) {
   const lighting = createLighting(renderer, sun)
   const skyline = horizon(scene)
   const [world, spider] = await Promise.all([createWorld(scene), createSpider()])
+  const moths = createMoths(scene, world.boxes)
   const breeze = createBreeze(scene)
   for (const mesh of scene.children)
     if (mesh.castShadow && mesh.material?.isMeshStandardMaterial && !mesh.isInstancedMesh)
@@ -142,9 +144,12 @@ export async function buildStage(canvas) {
   )
   const anchor = new T.Mesh(new T.IcosahedronGeometry(0.105, 1), new T.MeshBasicMaterial({ color: 0xffdd55 }))
   const gates = [makeGate(0xffdc36), makeGate(0xfff8dd)]
-  scene.add(spider.root, shadow, silk, anchor, ...gates)
+  const strands = [silk, silk.clone()]
+  const ends = [anchor, anchor.clone()]
+  scene.add(spider.root, shadow, ...strands, ...ends, ...gates)
   const yAxis = new T.Vector3(0, 1, 0)
   const temp = new T.Vector3()
+  const origin = new T.Vector3()
 
   function resize(camera) {
     renderer.setPixelRatio(
@@ -164,6 +169,7 @@ export async function buildStage(canvas) {
     skyline(cam, dt, p.p, effects)
     updateSurfaces(dt, p.p, effects)
     breeze(cam, dt, p.p, effects)
+    moths.draw(!run)
     spider.root.visible = rig.showBody
     const contact = spider.animate(dt, p)
     shadow.visible = rig.showBody && !!contact
@@ -172,22 +178,28 @@ export async function buildStage(canvas) {
       shadow.position.copy(p.p).addScaledVector(contact, -RADIUS + (contact.y === 1 ? 0.065 : 0.012))
       shadow.quaternion.setFromUnitVectors(yAxis, contact)
     }
-    silk.visible = anchor.visible = !!p.web
-    if (p.web) {
-      const { from, extension } = spider.thread
-      anchor.position.lerpVectors(from, p.web.point, extension)
+    silk.material.color.setHex(p.web?.perfect || p.web?.charge === 1 ? 0xffd337 : 0xfffdf1)
+    const first = 1 - T.MathUtils.smoothstep(rig.blend, 0, 0.21)
+    const { from, extension } = spider.thread
+    origin.copy(from)
+    // Extend toward the near plane when the spider fades out. Keep a shared
+    // origin so both slingshot strands form a V in first person.
+    if (first && p.web) origin.addScaledVector(temp.subVectors(from, p.web.point).normalize(), first * 0.65)
+    for (let i = 0; i < strands.length; i++) {
+      const silk = strands[i],
+        anchor = ends[i]
+      const point = p.web?.anchors?.[i] ?? (i === 0 && p.web?.point)
+      silk.visible = anchor.visible = !!point
+      if (!point) continue
+      anchor.position.lerpVectors(from, point, extension)
       anchor.scale.setScalar(0.23 + extension * 0.77)
       anchor.visible = rig.showBody || extension > 0.2
-      const length = temp.subVectors(anchor.position, from).length()
+      const length = temp.subVectors(anchor.position, origin).length()
       temp.normalize()
-      // When the body fades out in first person, continue the same line
-      // through the spinnerets to the near plane so it has no floating end.
-      const first = 1 - T.MathUtils.smoothstep(rig.blend, 0, 0.21)
-      const extra = first * 0.65
       const width = T.MathUtils.lerp(0.8, 0.105, first)
-      silk.position.lerpVectors(from, anchor.position, 0.5).addScaledVector(temp, -extra * 0.5)
+      silk.position.lerpVectors(origin, anchor.position, 0.5)
       silk.visible = length > 0.001
-      silk.scale.set(width, length + extra, width)
+      silk.scale.set(width, length, width)
       silk.quaternion.setFromUnitVectors(yAxis, temp)
     }
     gates.forEach((mesh, i) => {
@@ -209,5 +221,5 @@ export async function buildStage(canvas) {
     else renderer.render(scene, cam)
   }
   const pause = (rig) => lighting.pause(rig.first ? 9 : Math.max(1, rig.distance))
-  return { boxes: world.boxes, map: world.map, draw, resize, pause }
+  return { boxes: world.boxes, map: world.map, moths, draw, resize, pause }
 }

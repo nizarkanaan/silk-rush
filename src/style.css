@@ -309,6 +309,9 @@ h2 {
   padding: 0.43em 0;
   border-bottom: 1px solid #ffffff2e;
 }
+.controls div {
+  padding-block: 0.32em;
+}
 .prefs {
   max-width: 24em;
   font-size: 1.2em;
@@ -414,6 +417,46 @@ input[type='checkbox'] {
   right: 2.6vw;
   font-variant-numeric: tabular-nums;
 }
+#caught {
+  color: #93ffe3;
+}
+#combo {
+  top: 3.6vh;
+  right: 2.6vw;
+  display: flex;
+  align-items: center;
+  gap: 0.72em;
+  padding: 0.4em 0.9em 0.55em;
+  background: #100f24df;
+  border-radius: 5px;
+  overflow: hidden;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.035em;
+}
+#combo strong {
+  font-size: 2.35em;
+  color: var(--gold);
+}
+#combo span {
+  display: grid;
+  gap: 0.18em;
+  min-width: 5.6em;
+}
+#combo b {
+  font-size: 1.3em;
+}
+#combo small {
+  color: #93ffe3;
+}
+#combo i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #93ffe3;
+  transform-origin: left;
+}
 #onboard,
 #message {
   left: 50%;
@@ -514,6 +557,24 @@ input[type='checkbox'] {
 }
 #reticle.fired {
   color: #93ffe3;
+}
+#reticle.ready {
+  color: var(--gold);
+  border-color: currentColor;
+  box-shadow: 0 0 0 4px #100f2499, 0 0 0 6px var(--gold), 0 0 24px #ffbf19;
+  transition: none;
+}
+#cue {
+  top: calc(50% - 28px);
+  left: 50%;
+  transform: translate(-50%, -100%) skew(-9deg);
+  padding: 0.26em 0.7em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: var(--gold);
+  color: var(--night);
+  border-radius: 3px;
+  text-shadow: none;
 }
 #marker {
   padding: 0.32em 0.6em;

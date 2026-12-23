@@ -1,6 +1,7 @@
 import { Vector3 as V, Quaternion } from 'three'
 import { cast, AXES, RADIUS, support } from './collision.js'
-import { beginWeb, swing } from './web.js'
+import { beginWeb, perfectRelease, swing } from './web.js'
+import { chargeSling } from './slingshot.js'
 
 export const UP = new V(0, 1, 0)
 export const HOME = { position: new V(11, 18.3, 7.8), forward: new V(-0.61, 0, -0.792).normalize(), up: UP }
@@ -23,6 +24,8 @@ export class Crawler {
     this.facing = this.forward.clone()
     this.grounded = true
     this.web = null
+    this.diving = false
+    this.diveDrop = 0
     this.arrived = false
     this.grace = 0
     this.edgeTime = 0
@@ -51,6 +54,8 @@ export class Crawler {
 
   detach() {
     this.grounded = false
+    this.diving = false
+    this.diveDrop = 0
     this.web = null
     this.wall = null
     this.leap = null
@@ -61,6 +66,7 @@ export class Crawler {
   }
 
   jump() {
+    if (this.web?.kind === 'sling') this.release('sling')
     if (this.wall) {
       const { normal, impact } = this.wall
       // Keep the lateral component and reflect the incoming run away from
@@ -95,8 +101,9 @@ export class Crawler {
     return true
   }
 
-  release(kind) {
+  release(kind, timed = false) {
     if (!this.web || this.web.kind !== kind) return false
+    if (timed && kind === 'swing' && this.web.perfect) perfectRelease(this.v)
     this.web = null
     return true
   }
@@ -133,6 +140,8 @@ export class Crawler {
   }
 
   land(hit, input) {
+    this.diving = false
+    this.diveDrop = 0
     this.wall = null
     this.leap = null
     this.earlyKick = 0
@@ -161,6 +170,8 @@ export class Crawler {
   // Keep the camera upright and sweep the unused part of the tick along
   // the wall so glancing hits slide.
   slide(hit, dt, input) {
+    this.diving = false
+    this.diveDrop = 0
     const { normal } = hit
     const remaining = Math.max(0, dt - hit.distance / this.v.length())
     this.p.copy(hit.point)
@@ -282,6 +293,7 @@ export class Crawler {
 
   fly(wish, dt, input) {
     const zip = this.web?.kind === 'zip'
+    if (this.web) this.web.elapsed += dt
     let distance
     if (zip) {
       const delta = this.web.target.clone().sub(this.p)
@@ -289,12 +301,20 @@ export class Crawler {
       this.v.copy(delta).setLength(Math.min(ZIP_SPEED, distance / dt))
     } else if (this.web) swing(this, wish, dt)
     else {
+      this.diving = !!input.dive && !this.wall
+      if (this.diving) {
+        this.leap = null
+        this.v.y = Math.min(-4, this.v.y)
+      }
       // Launch immediately. A short tap gets the original arc, then holding
       // briefly eases gravity. Once released, this jump cannot gain lift again.
       const leap = this.leap
       if (leap && (!input.jump || this.v.y <= 0)) leap.held = false
       const lift = leap?.held && leap.age > 0.05 && leap.age < 0.19
-      this.v.y = Math.max(-42, this.v.y - (lift ? 15.5 : 25) * dt)
+      const terminal = this.diving || this.diveDrop ? -56 : -42
+      const gravity = this.diving ? 68 : lift ? 15.5 : 25
+      this.v.y = Math.max(terminal, this.v.y - gravity * dt)
+      if (this.diving) this.diveDrop -= this.v.y * dt
       // Give the kick time to separate from the wall even with W held.
       if (this.grace > 0 && !this.launchNormal.y && wish.dot(this.launchNormal) < -0.1) wish.set(0, 0, 0)
       const horizontal = new V(this.v.x, 0, this.v.z)
@@ -317,6 +337,7 @@ export class Crawler {
       this.v.z = horizontal.z
     }
     const travel = this.v.length() * dt
+    if (this.web) this.web.travel += travel
     const hit = cast(this.boxes, this.p, this.v.clone().normalize(), travel + 1e-7, RADIUS)
     if (hit) {
       this.p.copy(hit.point)
@@ -351,6 +372,10 @@ export class Crawler {
   step(dt, input) {
     this.action = null
     this.arrived = false
+    if (this.web?.kind === 'sling') {
+      chargeSling(this, dt)
+      return null
+    }
     this.grace -= dt
     this.earlyKick -= dt
     if (this.wall && (this.wall.time -= dt) <= 0) this.wall = null

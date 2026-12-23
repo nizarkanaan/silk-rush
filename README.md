@@ -14,7 +14,7 @@ Select **Open World** for untimed practice. From the starting roof, sprint forwa
 
 **Hold the right mouse button** to zip toward a gold reticle. Release it in flight to let go of the web and coast at your current velocity. Aim a little above your destination to allow for gravity. Hold all the way to the anchor to grip the surface. For a precise stop, let go of the movement keys before arrival.
 
-**For a fast parkour line**, hold **W + Shift** as you zip, then hold **Space** as you reach the roof. The spider carries speed up the wall and springs across the rooftops. Keep all three keys down to chain jumps on level surfaces. A straight sprint starts at 16 m/s and linked jumps build up to 31 m/s. The gold meter shows travel speed along a surface or across a gap. A free fall alone doesn't fill it.
+**For a fast parkour line**, hold **W + Shift** as you zip, then hold **Space** as you reach the roof. The spider carries speed up the wall and springs across the rooftops. Keep all three keys down to chain jumps on level surfaces. A straight sprint starts at 16 m/s and linked jumps build up to 31 m/s. The gold meter shows speed along a surface or across a gap. During an active dive or while on a web it includes vertical speed too.
 
 - Sprint into low obstacles like parked taxis to vault them automatically. Moving off a roof carries you into the air. Hold **E** to wrap down the edge. A jump pressed just after leaving a roof or just before landing still works.
 - Keep moving with **Shift** held through a swing release, landing or zip to keep your momentum. An early zip release can carry you beyond sprint speed. Tap **Space** on a wall to kick away.
@@ -22,6 +22,20 @@ Select **Open World** for untimed practice. From the starting roof, sprint forwa
 For a long swing, approach a roof edge at speed. Aim high and slightly to one side, hold the left mouse button, steer into the arc and release to carry your speed. The web reels in while you swing. A **gold reticle** means the spider has a clear shot within 56 game metres. White means no valid shot. A mint reticle shows an active web. The sky, water and distant skyline are scenery.
 
 In third person, rotate the camera to the side during a swing to see the thread leave the spinnerets under the rear of the abdomen. The spider turns toward the line, banks as you steer and spreads its legs at the bottom of the arc. Its body rotates independently of your aim. The long-range cast is a game mechanic.
+
+## Chaining moves
+
+**Try this from the Downtown starting roof.** Without turning, hold **left mouse** as soon as you enter Open World. You can catch the first gold moth on the way out. Release when the web flashes gold, then tap **Space** at the wall to kick off it.
+
+- **Perfect release** gives a little lift and up to 4.5 m/s of extra speed. Look for **Release!** near the bottom of a fast swing. You can always let go early or late and keep your momentum.
+- **Slingshot** by aiming at a broad surface from a roof, street or wall. Hold **Q** to brace and draw two strands. Release for a short launch or wait 0.7 seconds for full power. Press **E** to cancel.
+- **Dive** with **X** or **Ctrl** in the air with no web attached. After dropping a couple of metres, fire a swing to turn some of that fall into forward speed. On Mac, **X** avoids Control-click.
+
+All three moves work in timed courses too. In **Open World**, link different moves within 3.5 seconds to build a **combo** up to **8×**. Fast rooftop landings, vaults and close passes also count. Check the pause menu for your best score.
+
+Chase **16 gold moths** across the five districts. Get close to catch one for 250 points before the multiplier. They dart away when approached and return 12 seconds after a catch. The tally lasts for the current Open World session. Your best combo is saved locally.
+
+## Controls
 
 | Input | Action |
 | --- | --- |
@@ -31,8 +45,10 @@ In third person, rotate the camera to the side during a swing to see the thread 
 | Space | Jump or kick off a wall. Hold for more height. Also breaks a web with a boost |
 | Shift + Space | Hold while moving to chain jumps and build speed |
 | E | Hold to climb or wrap over an edge. Tap at a wall to grab, or tap while attached to detach |
-| Left mouse | Hold to swing, release to fly |
+| Left mouse | Hold to swing, release on the gold flash for a boost |
 | Right mouse | Hold to zip. Release to coast or hold through arrival to attach |
+| Q | Hold on a surface to charge the slingshot. Release to launch or press E to cancel |
+| X or Ctrl | Hold in the air to dive |
 | C | Switch between first and third person |
 | M | Open or close the city map in Open World |
 | R | Return to the selected district's starting roof or the last cleared checkpoint |
@@ -125,6 +141,7 @@ npm run test:browser
 For the last command, leave `npm run dev` running in another terminal or set `GAME_URL` to the preview URL or absolute file URL of the standalone game. The browser suite uses an isolated profile and writes screenshots to `output/browser/`. The `?manual` URL parameter freezes the normal animation clock for scripted input. The tests use `window.advanceTime(ms)` to step the same simulation and `window.render_game_to_text()` to inspect it.
 
 - `movement.js`, `collision.js` and `web.js` run fixed 120 Hz physics with swept collision volumes, a moving surface frame and unilateral rope tension. The camera uses separate clearance sweeps in `camera.js`.
+- `slingshot.js` checks both anchors and keeps the draw on the supporting surface. `combo.js` tracks linked moves and saves the best score. `moths.js` animates the swarm in one instanced draw and checks the spider's swept path for catches.
 - `silk.js` aims the articulated abdomen and tracks the `SilkOrigin` marker on the Blender rig. The visible thread follows that marker during swings and zips. Physics uses the body's collision center so the casting animation adds no input delay or extra force. In first person the line extends through the hidden marker toward the camera.
 - `stage.js`, `world.js`, `horizon.js` and `spider.js` render the scene. The engine batches architecture, instances repeated modules, caches a static shadow map and uses a contact shadow under the moving spider. `pigeons.js` animates the rooftop birds in one instanced draw.
 - `lighting.js` integrates sunlight through the shadow map, computes screen-space ambient occlusion and estimates one bounce of diffuse light from nearby visible surfaces. It uses half-resolution air and shading buffers, quarter-resolution bloom, and an original 24³ color grading lookup table. The final pass also traces wet street reflections.
@@ -139,5 +156,5 @@ The Node suite drives each course in both views and checks ground, wall, roof, c
 - The spider and buildings use exaggerated game scale. Major surfaces use axis-aligned collision boxes. Rounded tanks and foliage are approximations. Thin bridge cables, crane rigging and decorative trim are visual details. Aim at the towers, beams or decks for web anchors. Individual feet can overhang a sharp corner while the body remains supported.
 - The camera pulls close and hides the body when obstructed or aimed steeply away from a surface. Reduced tilt softens rotation but wall and ceiling transitions still change the view.
 - Local bounce light and wet street reflections depend on what the camera sees. Off-screen buildings can disappear from puddles. The bay uses a separate mirrored view. Narrow objects and animated foliage can differ slightly from their cached shadows.
-- The city has a fixed boundary. Crossing it or falling out returns you to a safe point. Web lines pull directly to one anchor and do not wrap around intervening buildings.
+- The city has a fixed boundary. Crossing it or falling out returns you to a safe point. Web lines run straight to their anchors and do not wrap around intervening buildings.
 - Automated browser checks exercised Chromium's fallback controls because the test browser denied native pointer lock. Native captured mouse movement still needs a manual check in a browser that grants it.

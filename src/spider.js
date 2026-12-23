@@ -45,7 +45,7 @@ function legDriver(root, side, index) {
   const offset = ((index + (side < 0 ? 1 : 0)) % 2) * 0.5 + index * 0.036
   const front = [1, 0.55, -0.38, -1][index]
 
-  return ({ phase, clock, walk, flight, thread, brace, kickSide, age, tuck, fall, planes }) => {
+  return ({ phase, clock, walk, flight, thread, brace, kickSide, age, tuck, fall, planes, dive, draw }) => {
     const cycle = (phase + offset) % 1
     const lift = Math.max(0, Math.sin(cycle * TAU)) * walk
     const stride = Math.cos(cycle * TAU) * walk
@@ -71,6 +71,9 @@ function legDriver(root, side, index) {
     span.z += weight * (0.095 * flick - 0.06 * pull + 0.035 * ripple) * front
     span.x -= side * zip * 0.17
     span.z -= zip * 0.13
+    span.x += side * (draw * 0.08 - dive * 0.14)
+    span.z += dive * 0.21
+    span.y += dive * 0.05
 
     // Clip toe targets to the real wall and floor in the animated body's
     // local frame. The knees can fold against a wall while the feet stay put.
@@ -115,11 +118,14 @@ export function rigSpider(root) {
   let phase = 0,
     clock = 0,
     walk = 0,
-    flight = 0
+    flight = 0,
+    dive = 0
   function animate(dt, p) {
     clock += dt
     const { grounded, v, n, facing } = p
     const webKind = p.web?.kind
+    const draw = p.web?.charge ?? 0
+    dive = MathUtils.damp(dive, p.diving ? 1 : 0, 16, dt)
     const speed = v.length()
     const age = p.leap?.age ?? Infinity
     const reach = p.wall ? 0.6 : Math.max(0.7, speed * 0.095)
@@ -132,7 +138,7 @@ export function rigSpider(root) {
     const fall = smoothstep(-v.y, 1, 12) * air
     const tuck = (1 - smoothstep(Math.abs(v.y), 1, 9)) * air * (1 - spring)
     const target = basis(facing, n)
-    const tilt = air * (0.19 * smoothstep(v.y, 0, 10) + 0.17 * spring) - 0.15 * fall
+    const tilt = air * (0.19 * smoothstep(v.y, 0, 10) + 0.17 * spring - 0.97 * dive) - 0.15 * fall
     target.multiply(pitch.setFromAxisAngle(RIGHT, tilt))
 
     // Roll just the character onto the facade. Face along a side slide,
@@ -188,7 +194,21 @@ export function rigSpider(root) {
     walk = MathUtils.damp(walk, Math.min(speed, 1) * (grounded ? 1 : 0.52 * brace), 22, dt)
     flight = MathUtils.damp(flight, grounded ? 0 : 1 - brace, wall ? 42 : 17, dt)
     phase = (phase + pace * walk * dt) % 1
-    const motion = { phase, clock, walk, flight, thread: silk.pose, brace, kickSide, age, tuck, fall, planes }
+    const motion = {
+      phase,
+      clock,
+      walk,
+      flight,
+      thread: silk.pose,
+      brace,
+      kickSide,
+      age,
+      tuck,
+      fall,
+      planes,
+      dive,
+      draw,
+    }
     for (const pose of legs) pose(motion)
     mantle.position.y =
       restHeight +
@@ -196,6 +216,7 @@ export function rigSpider(root) {
       Math.sin(phase * TAU * 2) * walk * 0.012 +
       flight * 0.026 -
       brace * 0.022 -
+      draw * 0.026 -
       (grounded ? flight * 0.07 : 0)
     mantle.rotation.x =
       Math.sin(clock * 2.8) * 0.017 + flight * (0.07 - silk.pose.weight * 0.145) + 0.1 * spring

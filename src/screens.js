@@ -27,6 +27,8 @@ const controls = [
   ['E', 'Hold to climb · Tap to grab or detach'],
   ['Left mouse', 'Hold to swing, release to fly'],
   ['Right mouse', 'Hold to zip, release to coast'],
+  ['Q', 'Hold on a surface, release to slingshot'],
+  ['X or Ctrl', 'Hold in free fall to dive'],
   ['C', 'Switch camera'],
   ['M', 'Open World map and quick travel'],
   ['R', 'Return to safe point'],
@@ -49,7 +51,7 @@ export function tools(options) {
   )
 }
 
-export function show(page, run, options, previous, map, position) {
+export function show(page, run, options, previous, map, position, combo) {
   const screen = $('#screen')
   const game = ['playing', 'countdown'].includes(page)
   const backdrop =
@@ -65,7 +67,7 @@ export function show(page, run, options, previous, map, position) {
     screen.innerHTML = ''
     $('#mode').innerHTML = run
       ? `${icon('flag')}<span>${run.course.name}</span><b id="progress"></b>`
-      : icon('globe') + 'Open World <b>M · Map</b>'
+      : icon('globe') + 'Open World <b>M · Map</b><b id="caught" hidden></b>'
     $('#clock').hidden = !run
     $('#marker').hidden = !run
     return
@@ -117,13 +119,14 @@ export function show(page, run, options, previous, map, position) {
       `<div class="controls">${controls
         .map(([key, label]) => `<div><kbd>${key}</kbd>${label}</div>`)
         .join('')}</div>
-    <p>Tap Space at a wall to kick away or hold it to jump higher. Hold E to climb. Aim at a gold reticle to fire a web. Space releases it. If mouse capture is blocked, use arrows or middle-drag to look.</p>` +
+    <p>Aim at a gold reticle to fire. Release a swing on the gold flash for extra speed. E cancels a web. In Open World, chase gold moths and link moves for points. Middle-drag also turns the camera.</p>` +
         back,
     )
   if (page === 'pause')
     screen.innerHTML = panel(
       'Paused',
-      `<div class="stack">
+      `${!run && combo.best ? `<h2>Best combo · ${combo.best.toLocaleString()} pts</h2>` : ''}
+      <div class="stack">
     ${button('resume', 'play', 'Resume', true)}
     ${run ? restart + button('races', 'flag', 'Change course') : button('map', 'globe', 'City map') + button('reset', 'reset', 'Respawn')}
     ${home}${links}</div>`,

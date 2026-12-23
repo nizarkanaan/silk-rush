@@ -29,6 +29,11 @@ export function wind(speed) {
 const notes = {
   zip: [350, 1080],
   swing: [540, 330],
+  ready: [850],
+  perfect: [740, 1110, 1480],
+  draw: [245, 330, 415],
+  launch: [180, 490, 730],
+  moth: [960, 1440],
   jump: [320, 520],
   bound: [260],
   error: [165, 110],
