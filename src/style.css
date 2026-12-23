@@ -1,3 +1,4 @@
+@import './wardrobe.css';
 @import '@fontsource/barlow/latin-600.css';
 @import '@fontsource/barlow/latin-700.css';
 @import '@fontsource/barlow-condensed/latin-700.css';
@@ -640,16 +641,29 @@ input[type='checkbox'] {
   width: min(38vw, 68vh, 610px);
 }
 .atlas .course {
-  padding-right: 1.1em;
+  border-color: var(--pin);
+  padding: .44em .9em .49em;
+  gap: .03em;
 }
+.atlas .panel {
+  font-size: clamp(12px, min(1.18vw,1.94vh), 20px);
+  padding: 2vh 0;
+}
+.atlas h1 { margin: 0; }
+.atlas .panel p { margin: .55em 0 1em; max-width: none; }
+.atlas .course + .course { margin-top: .28em; }
+.atlas .course strong { font-size: 1.31em; }
+.atlas .course span { color: #e4e5ff; font-size: .93em; }
+.atlas .course:hover, .atlas .course:focus-visible { background: #393a60; color: var(--pin); }
+.atlas .courses { margin-bottom: 1em; }
 .chart {
   width: min(39vw, 72vh, 700px);
   aspect-ratio: 1;
   position: relative;
-  background: linear-gradient(135deg, #25647a, #272747);
+  background: radial-gradient(circle at top left,#3489a6,#113250 70%);
   border: 1px solid #a6d4e677;
   border-radius: 8px;
-  font: italic 800 clamp(16px, 1.55vw, 34px) var(--display);
+  font: italic 800 clamp(12px, min(1.4vw,2.3vh), 28px) var(--display);
 }
 .chart svg {
   width: 100%;
@@ -662,7 +676,7 @@ input[type='checkbox'] {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--gold);
+  background: var(--pin);
   color: var(--night);
   width: 1.8em;
   height: 1.8em;
@@ -768,41 +782,6 @@ input[type='checkbox'] {
 .panel .target {
   margin-bottom: 0;
 }
-.looks {
-  display: grid;
-  grid-template-columns: repeat(3,1fr);
-  gap: .7em;
-}
-.look {
-  display: grid;
-  justify-items: center;
-  background: radial-gradient(ellipse at 50% 30%, #383251, #171630ed 80%);
-  border: 2px solid #fff2;
-  border-radius: 8px;
-  gap: .5em;
-  padding: 1.25em .4em;
-}
-.lookBadge {
-  width: 6.8em;
-  height: 5.2em;
-  filter: drop-shadow(0 4px 5px #100f24);
-}
-.look strong {
-  font: italic 800 1.65em var(--display);
-  text-transform: uppercase;
-}
-.look[aria-pressed=true] {
-  border-color: var(--accent);
-}
-.look:enabled small {
-  color: var(--accent);
-}
-.look:disabled {
-  cursor: default;
-}
-.look:disabled small {
-  color: #c8c9df;
-}
 #clock, #mode {
   white-space: nowrap;
 }
@@ -850,7 +829,7 @@ input[type='checkbox'] {
 #marker.air {transform: translate(-50%, -50%)}
 #marker.air:after {display:none}
 
-.look small {font-size:.8em}
+
 .maplinks { display:flex; align-items:center; justify-content:space-between; }
 .launch { color:#95ffe6 }
 .chart .pin {

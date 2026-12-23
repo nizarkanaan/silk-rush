@@ -14,7 +14,7 @@ export class Orbit {
   constructor(player, options) {
     this.player = player
     this.options = options
-    this.camera = new PerspectiveCamera(70, 1, 0.035, 360)
+    this.camera = new PerspectiveCamera(70, 1, 0.035, 525)
     this.first = false
     this.frame = new Quaternion()
     this.look = new V()

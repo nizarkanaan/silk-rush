@@ -7,6 +7,7 @@ import { createWings } from './wings.js'
 import { createSpider } from './spider.js'
 import { createMoths } from './moths.js'
 import { createTide } from './tide.js'
+import { createStudio } from './studio.js'
 import { createLooks } from './looks.js'
 import { createGhost } from './ghost.js'
 import { createWorld } from './world.js'
@@ -17,9 +18,9 @@ import { createBreeze } from './breeze.js'
 import { updateSurfaces } from './surfaces.js'
 
 function sunset(scene) {
-  scene.fog = new T.Fog(0xd79cac, 45, 184)
+  scene.fog = new T.Fog(0xd79cac, 48, 266)
   const sky = new T.Mesh(
-    new T.SphereGeometry(280, 48, 24),
+    new T.SphereGeometry(410, 48, 24),
     new T.ShaderMaterial({
       side: T.BackSide,
       uniforms: { drift: { value: 0 } },
@@ -31,10 +32,10 @@ function sunset(scene) {
   )
   scene.add(sky, new T.HemisphereLight(0xffefff, 0xb4a0c2, 1.65))
   const sun = new T.DirectionalLight(0xffd1a4, 2.5)
-  sun.position.set(-0.715, 0.365, -1).multiplyScalar(318)
+  sun.position.set(-0.715, 0.365, -1).multiplyScalar(775)
   sun.castShadow = true
   sun.shadow.mapSize.set(3072, 3072)
-  Object.assign(sun.shadow.camera, { left: -296, right: 296, top: 202, bottom: -130, near: 0.1, far: 755 })
+  Object.assign(sun.shadow.camera, { left: -595, right: 595, top: 435, bottom: -188, near: 0.1, far: 1490 })
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = 0.08
   sun.shadow.bias = -0.00025
@@ -112,6 +113,12 @@ export async function buildStage(canvas) {
   const tideMoth = createMoths(scene, world.boxes, [[45, 45, -162, 0, -4, 0.68]])
   const drawTide = createTide(scene)
   const drawGhost = createGhost(scene, spider.root)
+  const previewModel = spider.root.clone()
+  let studio
+  function preview(dt, view) {
+    studio ??= createStudio(renderer, previewModel)
+    studio(dt, view)
+  }
   const setLook = createLooks(spider.root)
   const breeze = createBreeze(scene)
   for (const mesh of scene.children)
@@ -160,6 +167,13 @@ export async function buildStage(canvas) {
   function draw(p, rig, run, dt) {
     const cam = rig.camera
     night(rig.night ?? 0, dt, cam)
+    // From the towers the streets are already 268 m away. Thin the haze
+    // with altitude to keep the lower rooftops readable during a dive.
+    scene.fog.far = T.MathUtils.lerp(
+      266 + 66 * (rig.night ?? 0),
+      405,
+      T.MathUtils.smoothstep(cam.position.y, 35, 255),
+    )
     sky.position.copy(cam.position)
     sky.material.uniforms.drift.value += dt * 0.025
     const effects = rig.options.effects
@@ -225,5 +239,5 @@ export async function buildStage(canvas) {
     else renderer.render(scene, cam)
   }
   const pause = (rig) => lighting.pause(rig.first ? 9 : Math.max(1, rig.distance))
-  return { boxes: world.boxes, map: world.map, moths, tideMoth, draw, resize, pause, setLook }
+  return { boxes: world.boxes, map: world.map, moths, tideMoth, draw, resize, pause, setLook, preview }
 }

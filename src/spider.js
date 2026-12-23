@@ -164,7 +164,8 @@ export function rigSpider(root) {
     const tuck = (1 - smoothstep(Math.abs(v.y), 1, 9)) * air * (1 - spring)
     const target = basis(facing, n)
     const tilt = air * (0.19 * smoothstep(v.y, 0, 10) + 0.17 * spring - 0.97 * dive) - 0.15 * fall
-    target.multiply(pitch.setFromAxisAngle(RIGHT, tilt))
+    const angle = Math.atan2(v.y, Math.hypot(v.x, v.z))
+    target.multiply(pitch.setFromAxisAngle(RIGHT, MathUtils.lerp(tilt, angle * 0.85, glide)))
     if (p.gliding) target.multiply(pitch.setFromAxisAngle(ROLL, roll))
 
     // Roll just the character onto the facade. Face along a side slide,

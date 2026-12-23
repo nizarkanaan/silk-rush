@@ -1,3 +1,4 @@
+import { CEILING } from './bounds.js'
 import { courses } from './courses.js'
 import { dailyCourse } from './daily.js'
 import { classicTide, tideCourse } from './tide.js'
@@ -27,6 +28,8 @@ export function invitation(params) {
     course,
     beat: Number.isInteger(beat) && beat > 0 && beat < 8640000 ? beat : null,
     height:
-      course.type === 'Survival' && Number.isInteger(height) && height > 0 && height < 211 ? height : null,
+      course.type === 'Survival' && Number.isInteger(height) && height > 0 && height < CEILING
+        ? height
+        : null,
   }
 }

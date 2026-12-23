@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { cast } from './collision.js'
 
-// Same order as the five district pins. The visitor at each site can be
+// Same order as the district pins. The visitor at each site can be
 // reached by climbing as well as by landing a glide.
 export const brood = [
   ['Pip', -7, 26, -22.4, '#fc789d', 'Across from the starting roof'],
@@ -9,6 +9,10 @@ export const brood = [
   ['Dot', 185, 17, 28, '#ffc446', 'On the suspended cargo'],
   ['Nova', -45, 112, -165, '#c992ff', 'On the 112 m roof east of the beacon'],
   ['Clover', 75, 18, 165, '#9dff68', 'Beyond the last park arch'],
+  ['Halo', 105, 216, -315, '#67e8ff', 'On the cyan arch east of the 268 m crown'],
+  ['Fern', 301.5, 37, 15, '#50f3b1', 'In the pool under the shorter twin falls'],
+  ['Peach', 80, 59, 378, '#ff9f82', 'On the front axle tower of the big wheel'],
+  ['Cinder', -315, 74, 45, '#ffa542', 'Atop the amber canal arch'],
 ].map(([name, x, y, z, color, hint]) => ({ name, color, hint, point: new T.Vector3(x, y + 0.62, z) }))
 
 export class Rescue {
@@ -64,13 +68,13 @@ export class Rescue {
   }
 }
 
-// A miniature jumping spider. All five bodies, legs, knee stripes,
+// A miniature jumping spider. All bodies, legs, knee stripes,
 // eyes and sparks share a single instanced mesh.
 export function createNursery(scene) {
   const shapes = new T.InstancedMesh(
     new T.SphereGeometry(1, 10, 7),
     new T.MeshStandardMaterial({ roughness: 0.47 }),
-    400,
+    500,
   )
   const obj = new T.Object3D(),
     local = new T.Object3D(),
@@ -166,10 +170,10 @@ export function createNursery(scene) {
       const near = player.distanceToSquared(point) < 98 ** 2
       sites[i].visible = !safe && near
       if ((safe && nest.visible) || (!safe && near)) {
-        const t = i * Math.PI * 0.4
+        const t = (i * Math.PI * 2) / brood.length
         const s = time * 3 + i * 1.75
         obj.position.copy(safe ? home : point)
-        if (safe) obj.position.add(a.set(Math.sin(t) * 1.22, 0.03, Math.cos(t) * 1.22))
+        if (safe) obj.position.add(a.set(Math.sin(t) * 1.5, 0.03, Math.cos(t) * 1.5))
         else obj.position.y -= 0.5
         obj.position.y += Math.max(0, Math.sin(s)) ** 4 * (safe ? 0.12 : 0.38)
         obj.rotation.set(

@@ -10,13 +10,14 @@ import { dailyCourse } from './daily.js'
 import { tideCourse, classicTide } from './tide.js'
 import { flightCourse, flightControls, launchFlight } from './flight.js'
 import { Ghost } from './ghost.js'
-import { looks } from './looks.js'
+import { earnedLooks, loadCollection, equip, items, rewardRun } from './collection.js'
+import { inspect } from './wardrobe.js'
 import { invitation, resultLink } from './share.js'
 import { $, show, tools } from './screens.js'
 import { coach, hud, notify, resetHints } from './hud.js'
 import { sound, unlock, wind, music } from './sound.js'
 import { Rescue } from './rescue.js'
-import { summit, destinations } from './map.js'
+import { summit, destinations, outerDistricts } from './map.js'
 
 const options = {
   sensitivity: 1,
@@ -63,16 +64,11 @@ options.flew ||= !!readBest(flightCourse)
 const invite = invitation(new URLSearchParams(location.search))
 options.escaped ||= !!readBest(tideCourse) || !!readBest(classicTide)
 options.raced ||= options.flew || options.escaped || courses.some((c) => readBest(c))
-function availableLooks() {
-  return looks.filter(
-    ({ id }) =>
-      id === 'gold' ||
-      (id === 'bloom' && options.raced) ||
-      (id === 'volt' && combo.best >= 1000) ||
-      (id === 'riptide' && options.escaped) ||
-      (id === 'eclipse' && options.flew) ||
-      (id === 'frost' && rescue.complete),
-  )
+loadCollection(options, rescue.found.length)
+const availableLooks = () => earnedLooks(options, combo.best, rescue.found.length)
+let view
+function selectTab(slot = 'look') {
+  view = { slot, angle: 0, look: options.look, wing: options.wing, trail: options.trail }
 }
 if (!availableLooks().some((look) => look.id === options.look)) options.look = 'gold'
 const active = () => page === 'countdown' || page === 'playing'
@@ -87,12 +83,15 @@ function menu() {
     combo,
     rescue,
     available: availableLooks(),
+    view,
     invite,
   })
 }
 function change(name) {
   if (['settings', 'controls', 'looks', 'races', 'map'].includes(name)) back = page
   if (name === 'home') run = null
+  if (name === 'looks') selectTab()
+  const leaveStudio = page === 'looks'
   page = name
   if (!active()) {
     if (p?.web) p.release(p.web.kind)
@@ -103,6 +102,7 @@ function change(name) {
     if (document.pointerLockElement) document.exitPointerLock()
   }
   menu()
+  if (leaveStudio && name === 'pause') redrawMenu()
 }
 change(invite ? 'invite' : 'home')
 
@@ -253,11 +253,27 @@ document.addEventListener('click', async (e) => {
   }
   if (['home', 'races', 'settings', 'controls', 'looks'].includes(id)) change(id)
   if (id.startsWith('look-') && availableLooks().some((l) => l.id === id.slice(5))) {
-    options.look = id.slice(5)
+    view.look = options.look = id.slice(5)
     stage?.setLook(options.look)
     save()
     menu()
     $('[data-action=' + id + ']').focus()
+  }
+  if (page === 'looks' && id.startsWith('tab-')) {
+    selectTab(id.slice(4))
+    menu()
+  }
+  if (page === 'looks' && /^(trail|wing|buy)-/.test(id)) {
+    const [action, key] = id.split('-')
+    const item = items[view.slot].find((i) => i.id === key)
+    if (!item) return
+    view[view.slot] = key
+    if (equip(options, view.slot, key, action === 'buy')) {
+      save()
+      if (action === 'buy') playSound('perfect')
+      menu()
+      $('[data-action=' + view.slot + '-' + key + ']').focus()
+    } else inspect(options, availableLooks(), view)
   }
   if (id === 'share') {
     const link = resultLink(run)
@@ -275,10 +291,14 @@ document.addEventListener('click', async (e) => {
   if (id === 'map' && !run) change('map')
   if (id === 'close-map') closeMap()
   if (id.startsWith('travel-') && page === 'map') {
-    district = id === 'travel-peak' ? summit : destinations[Number(id.slice(7))]
+    district = id === 'travel-peak' ? summit : destinations.concat(outerDistricts)[Number(id.slice(7))]
     reset()
     resume()
-    notify(district === summit ? 'Run off the edge · Hold V to glide' : district.name)
+    notify(
+      district === summit || district === outerDistricts[0]
+        ? 'Run off the edge · Hold V to glide'
+        : district.name,
+    )
     draw(1 / 60)
   }
   if (id === 'back') change(back)
@@ -298,6 +318,21 @@ document.addEventListener('input', (e) => {
   if (el.id === 'night' && rig && !flight()) rig.night = Number(options.night)
   if (el.id === 'effects' || el.id === 'night') redrawMenu()
   save()
+})
+
+document.addEventListener('pointerover', (e) => {
+  if (page !== 'looks' || view.slot !== 'look') return
+  const tile = e.target.closest('[data-preview]')
+  if (tile && tile.dataset.preview !== view.look) {
+    view.look = tile.dataset.preview
+    inspect(options, availableLooks(), view)
+  }
+})
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.id === 'turntable') e.target.setPointerCapture(e.pointerId)
+})
+document.addEventListener('pointermove', (e) => {
+  if (page === 'looks' && e.target.id === 'turntable' && e.buttons === 1) view.angle += e.movementX * 0.014
 })
 
 document.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -444,6 +479,7 @@ function step() {
           jump: keys.has('Space'),
           attach: keys.has('KeyE'),
           glide: !run && keys.has('KeyV'),
+          pitch: rig.pitch,
         },
   )
   if (p.gliding && !soaring) playSound('wings')
@@ -459,8 +495,20 @@ function step() {
     combo.step(STEP, p, action)
     const catches = stage.moths.step(STEP, p.p)
     for (let i = 0; i < catches; i++) combo.add('Moth caught')
-    if (catches) playSound('moth')
+    if (catches) {
+      options.dew += catches
+      options.moths += catches
+      if (options.moths >= 10 && options.moths - catches < 10) notify('Tarantula unlocked!', 2)
+      save()
+      playSound('moth')
+    }
+    if (!options.fastGlide && p.gliding && p.v.lengthSq() >= 38 * 38) {
+      options.fastGlide = true
+      save()
+      notify('Peacock unlocked!', 2)
+    }
     if (rescue.step(STEP, p.p, stage.boxes)) {
+      options.dew += 4
       options.rescued = rescue.saved
       save()
       playSound('rescue')
@@ -486,6 +534,7 @@ function step() {
     if (run.finished) {
       if (!run.failed) {
         if (run.time === run.best) run.ghost.save()
+        rewardRun(options, run)
         const previous = availableLooks()
         options.raced = true
         if (flight()) options.flew = true
@@ -552,7 +601,8 @@ function advance(seconds) {
 function frame(now) {
   const delta = Math.max(0, Math.min(0.1, (now - last) / 1000))
   last = now
-  if (!manual) advance(delta)
+  if (page === 'looks') stage?.preview(delta, view)
+  else if (!manual) advance(delta)
   requestAnimationFrame(frame)
 }
 const manual = new URLSearchParams(location.search).has('manual')
@@ -567,6 +617,14 @@ window.render_game_to_text = () =>
     ready: !!rig,
     page,
     look: options.look,
+    collection: {
+      wing: options.wing,
+      trail: options.trail,
+      owned: options.owned,
+      dew: options.dew,
+      moths: options.moths,
+      preview: page === 'looks' ? view : undefined,
+    },
     unlocked: availableLooks().map((l) => l.id),
     locked,
     fullscreen: !!document.fullscreenElement,

@@ -1,3 +1,12 @@
+import { districtWalls } from './facades.js'
+import { districtShops, districtShopLight } from './streets.js'
+import { dressBlocks, structuralDetails } from './architecture.js'
+import { emberLayout, emberScene } from './ember.js'
+import { indexCity } from './collision.js'
+import { CITY_WIDTH, HALF_CITY } from './bounds.js'
+import { zenithLayout, zenithScene } from './zenith.js'
+import { gardensLayout, gardensScene } from './gardens.js'
+import { carnivalLayout, carnivalScene } from './carnival.js'
 import { asset } from './assets.js'
 import { rooftopPigeons } from './pigeons.js'
 import { viaductLayout, viaductScene } from './viaduct.js'
@@ -5,6 +14,7 @@ import { skyparkLayout, skyparkScene } from './skypark.js'
 import { beaconHeight, beaconRoof, beaconTrim } from './beacon.js'
 import { quayLayout, parkLayout, parkScene } from './districts.js'
 import { facadeFinish, paving } from './surfaces.js'
+import { murals } from './murals.js'
 import { nightMix } from './night.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -165,7 +175,41 @@ export function cityLayout() {
   const harbor = {}
   quayLayout({ solid, building, land, harbor })
   parkLayout({ solid, building, place })
-  return { boxes, buildings, modules, bridges, ground, harbor }
+  land(0, -315, 420, 210)
+  land(315, 0, 210, 420)
+  land(0, 285, 420, 150)
+  const district = { solid, building, place, land }
+  zenithLayout(district)
+  gardensLayout(district)
+  carnivalLayout(district)
+  emberLayout(district)
+  // Taper the shorelines between the four landmarks. The inner row
+  // in each corner is a staircase of sprint jumps along the waterfront.
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const coast = sz < 0 ? [7, 7, 6, 6, 5, 4, 3] : [5, 5, 6, 5, 4, 3, 2]
+      for (let i = 0; i < coast.length; i++) {
+        const x = sx * (225 + i * 30)
+        const depth = coast[i] * 30
+        land(x, sz * (210 + depth / 2), 30, depth)
+        for (let j = 0; j < coast[i]; j++) {
+          const z = sz * (225 + j * 30)
+          const high = sz < 0 ? 99 : 62
+          const h =
+            j === 0
+              ? (sz < 0 ? 48 : 25) + i * 2
+              : Math.round(16 + (high * rand() + 18) * (1 - 0.065 * (i + j)))
+          building(x, z, 20, 20, h, Math.floor(rand() * 6))
+          place(rand() < 0.38 ? 'Reservoir' : 'Chiller', x + sx * 6, h, z + sz * 6)
+          place('Lamp', x - 6, 0, z - 11)
+          if ((i + j) % 2) place('Laurel', x + 11, 0, z + 4)
+          if (j === 0 && i === 3) place('Beacon', x, h, z - 6)
+        }
+      }
+    }
+  const { modules: crowns, additions } = dressBlocks(buildings, boxes, solid)
+  indexCity(boxes)
+  return { boxes, buildings, modules, bridges, ground, harbor, crowns, additions }
 }
 
 function context(w, h = w) {
@@ -404,10 +448,10 @@ function storefronts() {
 // Bake all the light spilling onto the pavement into one low-res city map.
 // Its second UV set stays fixed while the wet asphalt texture repeats.
 function lightPavement(mesh, lights) {
-  const c = context(512)
-  fill(c, '#000', 0, 0, 512, 512)
-  c.scale(512 / 420, 512 / 420)
-  c.translate(210, 210)
+  const c = context(1024)
+  fill(c, '#000', 0, 0, 1024, 1024)
+  c.scale(1024 / CITY_WIDTH, 1024 / CITY_WIDTH)
+  c.translate(HALF_CITY, HALF_CITY)
   c.globalCompositeOperation = 'lighter'
   for (const [x, z, w, d, color] of lights) {
     c.save()
@@ -423,7 +467,7 @@ function lightPavement(mesh, lights) {
   const { position, uv } = geometry.attributes
   const city = uv.clone()
   for (let i = 0; i < city.count; i++)
-    city.setXY(i, 0.5 + position.getX(i) / 420, 0.5 - position.getZ(i) / 420)
+    city.setXY(i, 0.5 + position.getX(i) / CITY_WIDTH, 0.5 - position.getZ(i) / CITY_WIDTH)
   geometry.setAttribute('uv1', city)
   material.emissive.set(0xffffff)
   material.emissiveMap = texture(c)
@@ -434,17 +478,31 @@ function lightPavement(mesh, lights) {
 }
 
 // Batch architectural faces by material. Vertex tint suggests cooler shadow at street level.
-function architecture(scene, { buildings, bridges, ground, modules }) {
+function architecture(scene, { buildings, bridges, ground, modules, additions }) {
   const batches = new Map()
   const lights = modules.Lamp.map(({ x, z }) => [x, z, 6, 6, '#ffd485'])
   for (const { x, z, rotation } of modules.Taxi) {
     const front = Math.cos(rotation)
     lights.push([x, z + front * 3.4, 2.5, 5, '#ffecb6'], [x, z - front * 2.2, 2, 2, '#fc4066'])
   }
-  const walls = palettes.map((_, i) => facade(i))
+  const walls = districtWalls()
+  walls[0] = palettes.map((_, i) => facade(i))
+  const shops = districtShops()
+  shops[0] = storefronts()
   const roof = roofSurface(),
-    street = streetSurface(),
-    shop = storefronts()
+    street = streetSurface()
+  roof.vertexColors = true
+  const roofTints = [
+    [1, 1, 1],
+    [1.98, 1.57, 1.05],
+    [0.76, 1.16, 1.18],
+    [1.34, 0.87, 0.95],
+    [1.33, 0.81, 0.7],
+    [0.69, 0.94, 1.33],
+    [1.05, 1.59, 1.1],
+    [2, 1.23, 1.27],
+    [1.04, 0.79, 0.72],
+  ]
   const stone = new T.MeshLambertMaterial({ color: 0x9498a9 })
   const dark = new T.MeshLambertMaterial({ color: 0x414865 })
   const gold = new T.MeshBasicMaterial({ color: 0xffaf6a })
@@ -455,7 +513,7 @@ function architecture(scene, { buildings, bridges, ground, modules }) {
   function beam(mat, x, y, z, w, h, d) {
     draw(new T.BoxGeometry(w, h, d).translate(x, y, z), mat)
   }
-  function plane(mat, x, y, z, w, h, u, v, yaw = null, offset = 0) {
+  function plane(mat, x, y, z, w, h, u, v, yaw = null, offset = 0, district = 0) {
     const g = new T.PlaneGeometry(w, h)
     const uv = g.attributes.uv
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v + offset)
@@ -467,6 +525,8 @@ function architecture(scene, { buildings, bridges, ground, modules }) {
       )
       g.rotateY(yaw)
     }
+    if (mat === roof)
+      g.setAttribute('color', new T.Float32BufferAttribute(Array(4).fill(roofTints[district]).flat(), 3))
     draw(g.translate(x, y, z), mat)
   }
   for (const { x, z, w, d, dock } of ground) {
@@ -478,23 +538,40 @@ function architecture(scene, { buildings, bridges, ground, modules }) {
     }
   }
   beaconTrim({ draw, beam, dark, stone, gold })
-  for (const { x, z, w, d, h, style } of buildings) {
-    const mat = walls[style]
-    const v = Math.max(1, Math.round(h / 3)) / 12
-    plane(mat, x, h / 2, z + d / 2, w, h, w >= 16 ? 1 : 0.5, v, 0)
-    plane(mat, x, h / 2, z - d / 2, w, h, w >= 16 ? 1 : 0.5, v, Math.PI)
-    plane(mat, x + w / 2, h / 2, z, d, h, d >= 16 ? 1 : 0.5, v, Math.PI / 2)
-    plane(mat, x - w / 2, h / 2, z, d, h, d >= 16 ? 1 : 0.5, v, -Math.PI / 2)
-    if (d === 20 && w === 20) {
+  const masses = buildings.concat(additions)
+  structuralDetails(scene, masses)
+  for (const { x, z, w, d, h: height, style, district, variant, y = 0 } of masses) {
+    const h = y + height
+    const mid = y + height / 2
+    const mat = walls[district][district ? variant : style]
+    const v = Math.max(1, Math.round(height / 3)) / 12
+    plane(mat, x, mid, z + d / 2, w, height, w >= 16 ? 1 : 0.5, v, 0)
+    plane(mat, x, mid, z - d / 2, w, height, w >= 16 ? 1 : 0.5, v, Math.PI)
+    plane(mat, x + w / 2, mid, z, d, height, d >= 16 ? 1 : 0.5, v, Math.PI / 2)
+    plane(mat, x - w / 2, mid, z, d, height, d >= 16 ? 1 : 0.5, v, -Math.PI / 2)
+    if (!y && d >= 20 && w >= 18 && d <= 22) {
+      const shop = shops[district]
+      const glow = (row) => (district ? districtShopLight(district, row) : shopLight(row))
       const sign = style % 2 ? -1 : 1
       lights.push(
-        [x, z + sign * 10.5, 11, 5, shopLight(style)],
-        [x - sign * 10.5, z, 5, 11, shopLight(style + 1)],
+        [x, z + sign * (d / 2 + 0.5), 11, 5, glow(style)],
+        [x - sign * (w / 2 + 0.5), z, 5, 11, glow(style + 1)],
       )
-      plane(shop, x, 1.68, z + sign * 10.024, 15.3, 3.32, 1, 0.25, sign === 1 ? 0 : Math.PI, (style % 4) / 4)
       plane(
         shop,
-        x - sign * 10.024,
+        x,
+        1.68,
+        z + sign * (d / 2 + 0.024),
+        15.3,
+        3.32,
+        1,
+        0.25,
+        sign === 1 ? 0 : Math.PI,
+        (style % 4) / 4,
+      )
+      plane(
+        shop,
+        x - sign * (w / 2 + 0.024),
         1.68,
         z,
         15.3,
@@ -505,10 +582,10 @@ function architecture(scene, { buildings, bridges, ground, modules }) {
         ((style + 1) % 4) / 4,
       )
     }
-    plane(roof, x, h, z, w, d, w / 10, d / 10)
+    plane(roof, x, h, z, w, d, w / 10, d / 10, null, 0, district)
     beam(dark, x, h - 0.39, z, w + 0.095, 0.23, d + 0.095)
     beam(stone, x, h - 0.15, z, w + 0.18, 0.23, d + 0.18)
-    beam(dark, x, 0.2, z, w + 0.08, 0.4, d + 0.08)
+    beam(dark, x, y + 0.2, z, w + 0.08, 0.4, d + 0.08)
     for (const s of [-1, 1]) {
       beam(stone, x, h, z + s * (d / 2 - 0.16), w, 0.064, 0.32)
       beam(stone, x + s * (w / 2 - 0.16), h, z, 0.32, 0.064, d - 0.64)
@@ -631,21 +708,30 @@ function flock(scene) {
 
 export async function createWorld(scene) {
   const layout = cityLayout()
-  const [kit, harbor] = await Promise.all(
-    ['city', 'harbor'].map((name) => new GLTFLoader().loadAsync(asset('models/' + name + '.glb'))),
+  const [kit, harbor, crowns] = await Promise.all(
+    ['city', 'harbor', 'crowns'].map((name) => new GLTFLoader().loadAsync(asset('models/' + name + '.glb'))),
   )
   architecture(scene, layout)
+  murals(scene, layout.buildings)
   installKit(scene, kit.scene, layout.modules)
   installKit(scene, harbor.scene, layout.harbor)
+  installKit(scene, crowns.scene, layout.crowns)
   viaductScene(scene)
   skyparkScene(scene)
   parkScene(scene)
+  zenithScene(scene)
+  const gardens = gardensScene(scene)
+  const carnival = carnivalScene(scene)
+  const ember = emberScene(scene)
   const overhead = flock(scene)
   const perched = rooftopPigeons(scene)
   return {
     boxes: layout.boxes,
     map: { ground: layout.ground, buildings: layout.buildings },
     update(dt, position) {
+      gardens(dt, position)
+      carnival(dt, position)
+      ember(dt, position)
       overhead(dt)
       perched(dt, position)
     },

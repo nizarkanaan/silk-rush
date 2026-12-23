@@ -100,7 +100,7 @@ export function createTide(scene) {
         #include <colorspace_fragment>
       }`,
   })
-  const water = new Mesh(new PlaneGeometry(1200, 1200), material)
+  const water = new Mesh(new PlaneGeometry(1900, 1900), material)
   water.rotation.x = -Math.PI / 2
   water.visible = false
   scene.add(water)

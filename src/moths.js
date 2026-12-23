@@ -1,4 +1,8 @@
+import { emberMoths } from './ember.js'
 import * as T from 'three'
+import { zenithMoths } from './zenith.js'
+import { gardensMoths } from './gardens.js'
+import { carnivalMoths } from './carnival.js'
 import { cast } from './collision.js'
 
 // Center, long axis in the street plane and half-width. The first loop crosses
@@ -20,6 +24,11 @@ const loops = [
   [-74, 9.15, 165, 6, 0, 0.8],
   [-30, 13, 165, 2.5, 0, 1.4],
   [45, 17.2, 165, 8, 0, 2.1],
+  ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => [315 * sx, sz < 0 ? 55.2 : 32.2, 225 * sz, 6, 0, 1.2])),
+  ...zenithMoths,
+  ...gardensMoths,
+  ...carnivalMoths,
+  ...emberMoths,
 ]
 const radius = 1.4
 const cooldown = 12

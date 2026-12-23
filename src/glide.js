@@ -1,0 +1,31 @@
+import { MathUtils as M } from 'three'
+
+// At level aim keep the familiar cruising speed and fast recovery from X.
+// Retain energy in an upward arc until the nose comes back below level.
+export function steerWings(velocity, heading, dt, pitch = 0) {
+  const down = M.smoothstep(-pitch, 0.1, 1.02)
+  const up = M.smoothstep(pitch, 0.1, 0.95)
+  const vy = velocity.y
+  const pace = Math.hypot(velocity.x, velocity.z)
+  if (!up && !down && vy <= 0 && pace >= 18 - 1e-6) {
+    const sink = M.damp(vy, -2.8, 15, dt)
+    const saved = Math.max(0, vy * vy - sink * sink) * 0.55
+    const air = Math.max(18, pace - 1.1 * dt)
+    const speed = Math.min(Math.max(42, air), Math.sqrt(air * air + saved))
+    velocity.copy(heading.setLength(speed)).setY(sink)
+    return
+  }
+
+  // Gravity changes total kinetic energy. Lift only changes its direction.
+  // The wings lose lift below cruise, so holding up cannot keep gaining height.
+  const speed = velocity.length()
+  const lift = M.smoothstep(speed, 11, 22)
+  const neutral = -2.8 - 5 * M.smoothstep(16 - speed, 0, 11)
+  const goal = M.lerp(neutral, -Math.max(12, speed * 0.82), down)
+  const target = M.lerp(goal, speed * 0.59, up * lift)
+  const rise = M.damp(vy, target, vy < -18 && !down ? 13 : 6.5, dt)
+  const drag = 2.8 * (speed / 18.2) ** 2
+  const energy = M.clamp(speed * speed - 2 * 22 * (rise + drag) * dt, 0, 52 ** 2)
+  const vertical = M.clamp(rise, -Math.sqrt(energy) * 0.9, Math.sqrt(energy) * 0.75)
+  velocity.copy(heading.setLength(Math.sqrt(energy - vertical * vertical))).setY(vertical)
+}

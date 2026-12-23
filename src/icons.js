@@ -1,4 +1,5 @@
 const icons = {
+  dew: '<path d="M12 2C9 7 4 12 4 15a8 8 0 0 0 16 0c0-3-5-8-8-13z" fill="#61edff" stroke="#c1fffa"/><path d="M8 15q0 3 3 3" stroke="#1672a7"/>',
   wings: '<path d="M12 12C9 6 6 5 1 4q3 3 2 7 4 0 4 5 4-1 5 4 1-5 5-4 0-5 4-5-1-4 2-7-5 1-11 8zm0 0v8m-9-9 9 4 9-4" stroke-width="1.6"/>',
   tide: '<path d="M2 8q2.5 2.5 5 0t5 0 5 0 5 0M2 13q2.5 2.5 5 0t5 0 5 0 5 0M2 18q2.5 2.5 5 0t5 0 5 0 5 0"/>',
   day: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v5m8-5v5M3 10h18m-13 5 3 3 5-5"/>',

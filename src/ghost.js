@@ -28,7 +28,7 @@ function valid(s) {
     Array.isArray(s) &&
     s.length === 8 &&
     s.every(Number.isInteger) &&
-    Math.max(Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[2])) < 22000 &&
+    Math.max(Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[2])) < 43000 &&
     Math.abs(Math.hypot(s[3], s[4], s[5], s[6]) - 1000) < 2 &&
     s[7] >= 0 &&
     s[7] <= 2

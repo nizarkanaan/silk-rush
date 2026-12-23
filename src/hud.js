@@ -26,7 +26,7 @@ const hints = [
   'Hold <kbd>Q</kbd> on a roof to draw two webs &nbsp; · &nbsp; Release to slingshot',
   'Hold <kbd>X</kbd> or <kbd>Ctrl</kbd> in the air to dive, then swing',
   'Press <kbd>N</kbd> to switch between moonlight and sunset',
-  'In Open World, use <kbd>M</kbd> to launch from the beacon, then hold <kbd>V</kbd> to glide',
+  'In Open World, use <kbd>M</kbd> to launch from Zenith Row at 268 m, then hold <kbd>V</kbd> to glide',
   'Catch gold moths and link different moves before the combo bar runs out',
 ]
 let life = 0,
@@ -48,7 +48,7 @@ export function coach(i) {
 }
 
 function motionLabel(p, fast) {
-  if (p.gliding) return 'Gliding'
+  if (p.gliding) return p.v.y > 1 ? 'Pulling up' : p.v.y < -10 ? 'Diving' : 'Gliding'
   if (p.diving) return 'Diving'
   if (p.web?.kind === 'sling') return 'Slingshot'
   if (p.web) return p.web.kind === 'swing' ? 'Swinging' : 'Zipping'
@@ -85,6 +85,13 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
     }
     streak.querySelector('i').style.transform = 'scaleX(' + combo.time / LINK_TIME + ')'
   }
+  if (!run) {
+    const wallet = $('#wallet')
+    if (wallet.dataset.dew !== String(rig.options.dew)) {
+      wallet.innerHTML = icon('dew') + rig.options.dew
+      wallet.dataset.dew = rig.options.dew
+    }
+  }
   if (!run && combo.moths) {
     const tally = $('#caught')
     const label = combo.moths + (combo.moths === 1 ? ' moth' : ' moths')
@@ -94,7 +101,7 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
   feedback.hidden = (life -= dt) <= 0
   countdown.hidden = remaining <= 0
   if (remaining > 0) countdown.textContent = Math.ceil(remaining)
-  const travel = remaining > 0 ? 0 : p.diving ? p.v.length() : p.pace
+  const travel = remaining > 0 ? 0 : p.diving || (p.gliding && !flight) ? p.v.length() : p.pace
   const speed = Math.round(travel)
   const state = flight && remaining > 0 ? 'Ready' : motionLabel(p, speed >= SPRINT)
   const label = state + '  •  ' + (rig.first ? 'First person' : 'Third person')
@@ -112,10 +119,12 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
       icon('silk') +
       '<span><strong>' +
       rescue.last.name +
-      ' rescued!</strong><small>' +
-      (rescue.complete
-        ? 'Family reunited · Frost unlocked'
-        : rescue.found.length + ' / 5 home · M to find the others') +
+      ' rescued! +4 Dew</strong><small>' +
+      (rescue.found.length === 5
+        ? '5 home · Frost unlocked'
+        : rescue.complete
+          ? 'Family reunited · Orb weaver unlocked'
+          : rescue.found.length + ' / 9 home · M to find the others') +
       '</small></span>'
   }
   if (!run) {
@@ -124,6 +133,8 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
     if (!marker.hidden) {
       placeMarker(child.point.clone(), rig, icon('silk') + ' Rescue ' + child.name)
       marker.classList.add('lost')
+      // Leave the bottom of the viewport free for the movement coach.
+      if (parseFloat(marker.style.top) > 78) marker.style.top = '78%'
       marker.style.setProperty('--baby', child.color)
     }
   }
@@ -192,8 +203,7 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo) {
     if (p.web?.kind === 'zip' && !rescue.found.length)
       tip = 'Hold through arrival, then <kbd>W</kbd> to climb'
     if (p.grounded && !p.n.y && !rescue.found.length) tip = 'Hold <kbd>W</kbd> to climb over the roof'
-    if (p.gliding)
-      tip = 'Steer with <kbd>WASD</kbd> &nbsp; · &nbsp; Hold <kbd>X</kbd> to dive, release for speed'
+    if (p.gliding) tip = '<kbd>WASD</kbd> Steer &nbsp; · &nbsp; Look down for speed, pull up for height'
     else if (!p.grounded && !p.web && !p.wall && hint < 5) tip = 'Hold <kbd>V</kbd> to spread silk wings'
   }
   if (rig.options.tips && p.web?.kind === 'swing')

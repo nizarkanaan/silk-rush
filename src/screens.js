@@ -2,7 +2,7 @@ import { asset } from './assets.js'
 import { icon } from './icons.js'
 import { courses, readBest } from './courses.js'
 import { dailyCourse } from './daily.js'
-import { looks, lookBadge } from './looks.js'
+import { wardrobe, inspect } from './wardrobe.js'
 import { cityMap } from './map.js'
 
 export const $ = (selector) => document.querySelector(selector)
@@ -16,7 +16,7 @@ function button(id, graphic, label, primary = false) {
 }
 const small = (id, graphic, label) =>
   `<button class="link" data-action="${id}">${icon(graphic)}${label}</button>`
-const links = `<div class="links">${small('controls', 'keyboard', 'Controls')}<i></i>${small('settings', 'gear', 'Settings')}</div>`
+const links = `<div class="links">${small('controls', 'keyboard', 'Controls')}<i></i>${small('looks', 'silk', 'Spider')}<i></i>${small('settings', 'gear', 'Settings')}</div>`
 const dayLabel = (c) => (c.day ? 'Daily · ' + c.day : c.type)
 function dailyButton() {
   const daily = dailyCourse()
@@ -38,7 +38,7 @@ const controls = [
   ['Right mouse', 'Hold to zip, release to coast'],
   ['Q', 'Hold on a surface, release to slingshot'],
   ['X or Ctrl', 'Hold in free fall to dive'],
-  ['V', 'Hold to glide in Open World'],
+  ['V', 'Glide · look down to speed up, up to climb'],
   ['N', 'Switch sunset and moonlight'],
   ['C', 'Switch camera'],
   ['M', 'Open World map and quick travel'],
@@ -63,13 +63,19 @@ export function tools(options) {
   )
 }
 
-export function show(page, run, options, previous, { map, position, combo, rescue, available, invite }) {
+export function show(
+  page,
+  run,
+  options,
+  previous,
+  { map, position, combo, rescue, available, invite, view },
+) {
   const screen = $('#screen')
   const game = ['playing', 'countdown'].includes(page)
   const backdrop =
     ['pause', 'result', 'map'].includes(page) ||
     (previous === 'pause' && ['settings', 'controls'].includes(page))
-  $('#art').hidden = game || backdrop
+  $('#art').hidden = game || backdrop || page === 'looks'
   $('#hud').hidden = !game
   $('#tools').hidden = game
   screen.hidden = game
@@ -79,7 +85,7 @@ export function show(page, run, options, previous, { map, position, combo, rescu
     screen.innerHTML = ''
     $('#mode').innerHTML = run
       ? `${icon('flag')}<span>${run.course.day ? 'Daily · ' : ''}${run.course.name}</span><b id="progress"></b>`
-      : icon('globe') + 'Open World <b>M · Map</b><b id="caught" hidden></b>'
+      : icon('globe') + 'Open World <b>M · Map</b><b id="caught" hidden></b><b id="wallet"></b>'
     $('#clock').hidden = !run
     $('#marker').hidden = !run
     return
@@ -93,7 +99,7 @@ export function show(page, run, options, previous, { map, position, combo, rescu
     ${button('races', 'cup', 'Races &amp; Challenges')}
     <div class="featured">${button('tide', 'tide', 'High Tide')}${button('flight', 'wings', 'Night Flight')}</div>
     ${dailyButton()}
-    <div class="links">${small('controls', 'keyboard', 'Controls')}<i></i>${small('looks', 'silk', 'Spider')}<i></i>${small('settings', 'gear', 'Settings')}</div></div>`
+    ${links}</div>`
   if (page === 'invite') {
     const { course, beat, height } = invite
     screen.innerHTML = panel(
@@ -104,19 +110,11 @@ export function show(page, run, options, previous, { map, position, combo, rescu
       <div class="stack">${button('accept', 'play', 'Take challenge', true)}${home}</div>`,
     )
   }
-  if (page === 'looks')
-    screen.innerHTML = panel(
-      'Your spider',
-      `<div class="looks">${looks
-        .map((l) => {
-          const open = available.includes(l)
-          const selected = l.id === options.look
-          return `<button class="look" data-action="look-${l.id}" style="--accent:${l.colors[1]}" aria-pressed="${selected}" ${open ? '' : 'disabled'}>
-        ${lookBadge(l)}<strong>${l.name}</strong><small>${open ? (selected ? icon('check') + ' Equipped' : 'Equip') : icon('lock') + l.goal}</small>
-      </button>`
-        })
-        .join('')}</div><p>Colors only. Every spider moves at the same speed.</p>${back}`,
-    )
+  if (page === 'looks') {
+    screen.className = 'studio'
+    screen.innerHTML = wardrobe(options, available, view, back)
+    inspect(options, available, view)
+  }
   if (page === 'races')
     screen.innerHTML = panel(
       'Races &amp; Challenges',
@@ -163,7 +161,7 @@ export function show(page, run, options, previous, { map, position, combo, rescu
       `<div class="controls">${controls
         .map(([key, label]) => `<div><kbd>${key}</kbd>${label}</div>`)
         .join('')}</div>
-    <p>Aim at a gold reticle to fire. Release a swing on the gold flash for extra speed. E cancels a web. Open World · Fly close to rescue spiderlings and unlock Frost. Use M to launch from the beacon. Middle-drag also turns the camera.</p>` +
+    <p>Aim at a gold reticle to fire. Release a swing on the gold flash for extra speed. E cancels a web. Open World · Rescue five spiderlings to unlock Frost. Use M to launch from Zenith Row. Middle-drag also turns the camera.</p>` +
         back,
     )
   if (page === 'pause')
@@ -202,6 +200,7 @@ export function show(page, run, options, previous, { map, position, combo, rescu
       ${run.failed ? 'Gate ' + run.index + ' of ' + run.course.gates.length : (run.newBest ? 'New personal best!' : 'Best ' + clock(run.best)) + ' &nbsp; / &nbsp; Gold ' + clock(run.course.gold)}
       ${run.course.type === 'Flight' ? '<br>' + (run.clean ?? 0) + ' / ' + run.course.gates.length + ' bullseyes' : ''}
       ${verdict ? '<br>' + verdict : ''}
+      ${run.reward ? '<br><strong class="unlock">+' + run.reward + ' Dew · ' + options.dew + ' saved</strong>' : ''}
       ${run.unlocked?.length ? '<br><strong class="unlock">Unlocked · ' + run.unlocked.join(' + ') + '</strong>' : ''}
     </p>
     <div class="stack">${button('retry', 'reset', 'Retry · T', true)}${button('share', 'share', 'Copy challenge link')}

@@ -4,6 +4,33 @@ export const RADIUS = 0.3
 export const AXES = ['x', 'y', 'z']
 const EPS = 1e-6
 
+// Static city only. Overlap cells by a camera boom so most short sweeps
+// need just one list. Insertion order preserves edge/corner tie breaking.
+const cells = new WeakMap()
+const span = 36,
+  margin = 6
+const cell = (n) => Math.floor(n / span)
+export function indexCity(boxes) {
+  const grid = new Map()
+  for (const box of boxes) {
+    for (let x = cell(box.min.x - margin); x <= cell(box.max.x + margin); x++) {
+      for (let z = cell(box.min.z - margin); z <= cell(box.max.z + margin); z++) {
+        const key = x * 1024 + z
+        if (!grid.has(key)) grid.set(key, [])
+        grid.get(key).push(box)
+      }
+    }
+  }
+  cells.set(boxes, grid)
+}
+
+const empty = []
+function nearby(boxes, p, reach) {
+  if (reach > margin) return boxes
+  const grid = cells.get(boxes)
+  return grid ? (grid.get(cell(p.x) * 1024 + cell(p.z)) ?? empty) : boxes
+}
+
 // Sweep a point against boxes expanded by the requested clearance. Rays on
 // a face may slide tangentially or leave it without colliding with that face.
 export function cast(boxes, origin, direction, limit, padding = 0) {
@@ -19,7 +46,11 @@ export function cast(boxes, origin, direction, limit, padding = 0) {
     normalAxis,
     sign,
     box
-  boxesLoop: for (const b of boxes) {
+  boxesLoop: for (const b of nearby(
+    boxes,
+    origin,
+    Math.max(Math.abs(endX - origin.x), Math.abs(endZ - origin.z)) + padding,
+  )) {
     if (b.min.x > maxX || b.max.x < minX || b.min.z > maxZ || b.max.z < minZ) continue
     let enter = -Infinity,
       exit = dist,
@@ -60,7 +91,7 @@ export function support(boxes, p, n) {
 }
 
 export function contains(boxes, p, padding = 0) {
-  return boxes.some((b) =>
+  return nearby(boxes, p, padding).some((b) =>
     AXES.every((k) => p[k] > b.min[k] - padding + EPS && p[k] < b.max[k] + padding - EPS),
   )
 }

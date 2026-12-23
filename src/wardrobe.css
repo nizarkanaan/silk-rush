@@ -1,0 +1,191 @@
+#screen.studio {
+  background: none;
+  padding-left: 6vw;
+}
+#mode #wallet,
+.collection header b,
+.collection nav,
+.collection header,
+.collection footer,
+#inspect button,
+#inspect strong,
+.look small {
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
+}
+#mode #wallet {
+  color: #95f6ff;
+  gap: 0.2em;
+}
+.collection.panel {
+  width: min(41vw, 78vh);
+  font-size: clamp(12px, min(1.16vw, 1.98vh), 22px);
+  padding: 2vh 0;
+}
+.collection header,
+.collection footer {
+  justify-content: space-between;
+}
+.collection header b {
+  color: #acffff;
+  font: italic 800 1.45em var(--display);
+  text-transform: uppercase;
+}
+.collection h1 {
+  margin: 0;
+}
+.collection nav {
+  margin: 1.1em 0 1.1em;
+  border-bottom: 1px solid #ffffff36;
+}
+.collection nav button {
+  flex: 1;
+  padding: 0.36em;
+  color: #c2bdd8;
+  font: italic 800 1.45em var(--display);
+  text-transform: uppercase;
+  border-bottom: 3px solid transparent;
+}
+.collection nav button:hover {
+  color: white;
+}
+.collection nav button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: currentColor;
+}
+.looks {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.64em;
+  height: 56vh;
+}
+.lookGrid {
+  grid-template-columns: repeat(3, 1fr);
+}
+.look {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  justify-items: center;
+  align-items: center;
+  background: radial-gradient(
+    ellipse at 50% 25%,
+    color-mix(in srgb, var(--accent) 20%, #252449),
+    #16152d 90%
+  );
+  border: 2px solid #fff2;
+  border-radius: 0.55em;
+  padding: 0.5em 0.25em 0.67em;
+  gap: 0.3em;
+}
+.lookBadge {
+  width: 100%;
+  height: 12vh;
+  filter: drop-shadow(0 4px 5px #100f24);
+}
+.lookGrid .lookBadge {
+  height: 8.4vh;
+}
+.look strong {
+  font: italic 800 1.32em/1 var(--display);
+  text-transform: uppercase;
+}
+.lookGrid .look strong {
+  font-size: 1.2em;
+}
+.look small {
+  color: #bcf6ff;
+  font-size: 0.84em;
+  min-height: 1.25em;
+}
+.look[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.look[aria-pressed='true'] small {
+  color: #baffd9;
+}
+.look:disabled {
+  cursor: help;
+}
+.look:disabled small {
+  color: #cccce2;
+}
+.look:hover,
+.looks > div:hover .look {
+  border-color: white;
+  filter: brightness(1.15);
+}
+.collection footer {
+  margin-top: 1.3em;
+  color: #b3b0d4;
+}
+.collection footer small {
+  font-size: 0.94em;
+}
+.collection footer button {
+  color: white;
+}
+#turntable {
+  position: fixed;
+  left: 47vw;
+  width: 52vw;
+  top: 11vh;
+  height: 60vh;
+  cursor: grab;
+  touch-action: none;
+}
+#turntable:active {
+  cursor: grabbing;
+}
+#inspect {
+  position: fixed;
+  width: 48vw;
+  left: 48vw;
+  top: 74vh;
+  display: grid;
+  justify-items: center;
+  gap: 0.64em;
+  font-size: clamp(12px, min(1.35vw, 2.25vh), 24px);
+}
+#inspect small {
+  color: #c7c2d699;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+#inspect h2 {
+  font-size: 2.85em;
+  color: white;
+  margin: 0;
+}
+#inspect strong {
+  color: #d5d3ed;
+}
+#inspect button {
+  color: var(--night);
+  background: var(--gold);
+  border-radius: 0.28em;
+  font: italic 800 1.32em var(--display);
+  text-transform: uppercase;
+  padding: 0.52em 1.4em;
+}
+#inspect button:hover {
+  background: #fff9ef;
+}
+@media (max-aspect-ratio: 13/10) {
+  .collection.panel {
+    width: 47vw;
+    font-size: 1.44vw;
+  }
+  #screen.studio {
+    padding-left: 2vw;
+  }
+  #turntable {
+    left: 49vw;
+    width: 50vw;
+  }
+  .lookGrid .look strong {
+    font-size: 1.08em;
+  }
+}

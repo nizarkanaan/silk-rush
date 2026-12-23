@@ -1,4 +1,8 @@
+import { emberSpot } from './ember.js'
 import { Vector3 } from 'three'
+import { zenithSpot } from './zenith.js'
+import { gardensSpot } from './gardens.js'
+import { carnivalSpot } from './carnival.js'
 import { brood } from './rescue.js'
 import { HOME, UP } from './movement.js'
 
@@ -48,39 +52,52 @@ export const destinations = [
   ),
 ]
 
+export const outerDistricts = [zenithSpot, gardensSpot, carnivalSpot, emberSpot].map(
+  ({ name, area, description, xyz, dir, pitch }) => destination(name, area, description, xyz, dir, pitch),
+)
 export const summit = destination('Beacon launch', 'North', '', [-105, 142.3, -157], [0, 0, 1], -0.33)
 
 // Draw the street plan from the same footprints the player traverses.
 export function cityMap({ ground, buildings }, position, rescue) {
-  const rect = ({ x, z, w, d }) => `<rect x="${x - w / 2}" y="${z - d / 2}" width="${w}" height="${d}"/>`
-  const at = ({ x, z }) => `left:${50 + (100 * x) / 444}%;top:${50 + (100 * z) / 444}%`
-  const options = destinations
+  const rect = ({ x, z, w, d, h, peak, district }) => {
+    const hue = [241, 36, 186, 275, 101, 201, 167, 335, 22][district]
+    const fill = h
+      ? `fill="hsl(${hue}, ${hue === 241 ? 20 : 37}%, ${Math.min(72, 34 + Math.sqrt(peak ?? h) * 2.45)}%)"`
+      : ''
+    return `<rect ${fill} x="${x - w / 2}" y="${z - d / 2}" width="${w}" height="${d}"/>`
+  }
+  const at = ({ x, z }) => `left:${50 + (100 * x) / 880}%;top:${50 + (100 * z) / 880}%`
+  const all = destinations.concat(outerDistricts)
+  const options = all
     .map(
-      ({ name, area, description }, i) => `
-    <button class="course" data-action="travel-${i}">
-      <strong>${i + 1} &nbsp; ${name}</strong><b style="color:${brood[i].color}">${brood[i].name} ${rescue.found.includes(brood[i]) ? '✓' : ''}</b>
+      ({ name, description }, i) => `
+    <button class="course" style="--pin:${brood[i].color}" data-action="travel-${i}">
+      <strong>${i + 1} &nbsp; ${name}</strong><b style="color:var(--pin)">${brood[i].name} ${rescue.found.includes(brood[i]) ? '✓' : ''}</b>
       <span>${rescue.found.includes(brood[i]) ? description : brood[i].hint}</span>
     </button>`,
     )
     .join('')
-  const pins = destinations
+  const pins = all
     .map(
       ({ name, pose }, i) => `
-    <button style="${at(pose.position)}" aria-label="Travel to ${name}" title="${name}" data-action="travel-${i}">${i + 1}</button>`,
+    <button style="${at(pose.position)};--pin:${brood[i].color}" aria-label="Travel to ${name}" title="${name}" data-action="travel-${i}">${i + 1}</button>`,
     )
     .join('')
   return `<div class="atlas">
     <div class="panel"><h1>City map</h1>
-      <p>${rescue.complete ? 'All five spiderlings are home on the Downtown roof.' : 'Rescue the lost spiderlings · ' + rescue.found.length + ' / 5 &nbsp; · &nbsp; Select a district to travel'}</p>
+      <p>${rescue.complete ? 'All nine spiderlings are home on the Downtown roof.' : 'Rescue the lost spiderlings · ' + rescue.found.length + ' / 9 &nbsp; · &nbsp; Select a district to travel'}</p>
       <div class="courses">${options}</div>
       <div class="maplinks"><button class="link" data-action="close-map">← &nbsp; Back</button>
       <button class="link launch" data-action="travel-peak">Glide from beacon · 142 m ↗</button></div>
     </div>
     <div class="chart">
-      <svg viewBox="-222 -222 444 444" aria-hidden="true">
+      <svg viewBox="-440 -440 880 880" aria-hidden="true">
         <g fill="#2b2b49">${ground.map(rect).join('')}</g>
         <g fill="#666687" stroke="#8888a7" stroke-width=".65">${buildings.map(rect).join('')}</g>
         <path stroke="#de9362" fill="none" stroke-width="9" d="M-165 -90V90 M-165 0H-120 M157 28H192 M157 -28H192"/>
+        <path fill="none" stroke="#ffc05b" stroke-width="6" d="M-330 -165h30 M-330 -105h30 M-330 -45h30 M-330 45h30 M-330 105h30 M-330 165h30 M-210 0h22"/>
+        <path fill="none" stroke="#75eeff" stroke-width="6" d="M-164 -315h58 M76 -315h58 M255 -15h55 M255 15h55"/>
+        <circle cx="80" cy="378" r="22" fill="none" stroke="#ff92b1" stroke-width="4"/>
         <path stroke="#dda063" stroke-width="4" d="M45 -195V-135 M-45 -165H45 M-45 -195H15"/>
       </svg>
       ${brood

@@ -144,3 +144,22 @@ test('both sails track all eight toes on the banked Blender rig, then hide in fi
   draw(p, { showBody: true }, 0.3)
   assert.equal(wings.visible, false)
 })
+
+test('a long dive builds airspeed and pays for a climb, then the wings settle into a descent', () => {
+  const p = airborne()
+  p.p.y = 265
+  step(p, 360, { ...glide, pitch: -0.9 })
+  const low = p.p.y,
+    fast = p.v.length()
+  assert.ok(fast > 40 && low < 215 && p.v.y < -25)
+  step(p, 180, { ...glide, pitch: 1 })
+  assert.ok(p.gliding && p.v.y > 5 && p.p.y > low + 18 && p.v.length() < fast - 15)
+  step(p, 480, { ...glide, pitch: 1 })
+  assert.ok(p.gliding && p.v.y < 0 && p.v.length() > 10 && p.p.y < 240)
+  const height = p.p.y
+  for (let i = 0; i < 16; i++) {
+    step(p, 33, glide)
+    step(p, 60, { ...glide, pitch: 1 })
+  }
+  assert.ok(p.p.y < height, 'cannot ratchet upward by alternating level and climb')
+})

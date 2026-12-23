@@ -18,6 +18,26 @@ export function horizon(scene) {
     c.fillRect(...bounds)
   }
   const base = 318
+  function needle(x, y, shade, lit) {
+    // A tapered communications spire with two illuminated observation decks.
+    const bands = [0, 18, 32, 41, 66, 82, 118, 186]
+    const widths = [2, 5, 8, 12, 14, 19, 26, 32]
+    for (let i = 0; i < bands.length; i++) {
+      const w = widths[i]
+      const h = (bands[i + 1] ?? base - y) - bands[i]
+      rect(shade, x - w / 2, y + bands[i], w, h + 1)
+      rect(lit, x - w / 2, y + bands[i], Math.max(1, w * 0.25), h)
+    }
+    for (const [offset, w] of [
+      [46, 26],
+      [85, 46],
+    ]) {
+      rect(shade, x - w / 2, y + offset, w, 12)
+      rect(shade, x - w / 2 - 4, y + offset + 3, w + 8, 5)
+      rect('#ffcb93', x - w / 2, y + offset + 5, w, 1.8)
+    }
+    rect('#ffe493', x - 1, y, 2, 3)
+  }
   const layers = [
     ['#c18499', '#eda597', 1.1],
     ['#936d92', '#c48b99', 0.85],
@@ -28,12 +48,16 @@ export function horizon(scene) {
       const w = Math.floor(17 + rand() * 38)
       const height = (66 + rand() * 56 + Math.pow(rand(), 4) * 94) * scale
       const y = base - height
-      const stepped = rand() > 0.64
+      const crown = rand()
+      const stepped = crown > 0.64
       if (stepped) {
         rect(shade, x + w * 0.22, y - 13, w * 0.56, 18)
         rect(shade, x + w * 0.34, y - 23, w * 0.32, 12)
         rect(shade, x + w * 0.49, y - 43, 1.5, 26)
         rect('#ffd499', x + w * 0.49, y - 43, 1.5, 2)
+      } else if (crown < 0.3) {
+        for (const edge of [0.04, 0.82]) rect(shade, x + w * edge, y - 15, w * 0.14, 16)
+        rect(lit, x + w * 0.18, y - 6, w * 0.64, 6)
       }
       rect(shade, x, y, w, height + 2)
       rect(lit, x, y, w * 0.23, height)
@@ -45,6 +69,14 @@ export function horizon(scene) {
         }
       }
     }
+    if (scale === 0.85)
+      for (const [x, y] of [
+        [344, 48],
+        [1750, 13],
+        [2920, 39],
+        [3633, 24],
+      ])
+        needle(x, y, shade, lit)
   }
   c.globalCompositeOperation = 'source-atop'
   const haze = c.createLinearGradient(0, 40, 0, 320)
@@ -58,7 +90,7 @@ export function horizon(scene) {
   map.colorSpace = T.SRGBColorSpace
   map.wrapS = T.RepeatWrapping
   const skyline = new T.Mesh(
-    new T.CylinderGeometry(221, 221, 130, 96, 1, true),
+    new T.CylinderGeometry(380, 380, 204, 96, 1, true),
     new T.MeshBasicMaterial({ map, side: T.BackSide, transparent: true, fog: false, depthWrite: false }),
   )
   skyline.material.onBeforeCompile = (shader) => {
@@ -80,12 +112,12 @@ export function horizon(scene) {
   scene.add(skyline)
   const water = tidalWater(scene)
   return (camera, dt, player, effectsEnabled) => {
-    skyline.position.x = camera.position.x * 0.87
-    skyline.position.z = camera.position.z * 0.87
+    skyline.position.x = camera.position.x * 0.98
+    skyline.position.z = camera.position.z * 0.98
     // Keep the distant skyline in view when gliding above town.
     const rise = Math.max(0, camera.position.y - 36) * 0.24
-    skyline.position.y = 42 + rise
-    skyline.scale.y = 1 + rise / 65
+    skyline.position.y = 61 + rise
+    skyline.scale.y = 1 + rise / 102
     water(camera, dt, player, effectsEnabled)
   }
 }

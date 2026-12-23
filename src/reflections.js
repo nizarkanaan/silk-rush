@@ -6,12 +6,19 @@ import { Reflector } from 'three/addons/objects/Reflector.js'
 // when no nearby stretch of open water intersects the camera frustum.
 const seaLevel = -1
 const water = [
+  [-330, -210, -300, 210],
   [-210, -90, -120, 90],
   [180, -90, 210, 90],
-  [-320, -320, -210, 320],
-  [210, -320, 320, 320],
-  [-210, -320, 210, -210],
-  [-210, 210, 210, 320],
+  [-820, -820, -420, 820],
+  [420, -820, 820, 820],
+  [-420, -820, 420, -420],
+  [-420, 360, 420, 820],
+  ...[-1, 1]
+    .flatMap((s) => [
+      [210 * s, 210, 420 * s, 360],
+      [210 * s, -420, 420 * s, -210],
+    ])
+    .map(([a, b, c, d]) => [Math.min(a, c), b, Math.max(a, c), d]),
 ].map(([x1, z1, x2, z2]) => new T.Box3(new T.Vector3(x1, seaLevel, z1), new T.Vector3(x2, seaLevel, z2)))
 
 const shader = {
@@ -73,7 +80,7 @@ const shader = {
 export function tidalWater(scene) {
   // Keep the plane fixed so the previous reflection can be projected onto it
   // between updates. Reflector handles the clip plane and target restoration.
-  const sea = new Reflector(new T.PlaneGeometry(1400, 1400), {
+  const sea = new Reflector(new T.PlaneGeometry(1900, 1900), {
     textureWidth: 448,
     textureHeight: 256,
     multisample: 0,

@@ -1,6 +1,8 @@
 import { Vector3 as V, Quaternion } from 'three'
 import { cast, AXES, RADIUS, support } from './collision.js'
 import { beginWeb, perfectRelease, swing } from './web.js'
+import { HALF_CITY, CEILING } from './bounds.js'
+import { steerWings } from './glide.js'
 import { chargeSling } from './slingshot.js'
 
 export const UP = new V(0, 1, 0)
@@ -296,7 +298,7 @@ export class Crawler {
     this.detach()
   }
 
-  glide(wish, dt, flight) {
+  glide(wish, dt, flight, pitch) {
     this.diving = false
     this.diveDrop = 0
     this.leap = null
@@ -309,23 +311,19 @@ export class Crawler {
     this.glideBank = Math.max(-1, Math.min(1, turn * 1.85))
     heading.applyAxisAngle(UP, this.glideBank * 3.9 * dt)
 
-    // Opening the sail rounds a dive into forward speed. Only the vertical
-    // energy actually shed this tick can be converted, so tapping can't pump it.
-    const drop = this.v.y
-    this.v.y = flight ? -flight.sink : drop + (-2.8 - drop) * (1 - Math.exp(-15 * dt))
-    const saved = Math.max(0, drop * drop - this.v.y * this.v.y) * 0.55
-    const cruise = speed < 18 ? Math.min(18, speed + 35 * dt) : Math.max(18, speed - 1.1 * dt)
-    const pace = flight ? flight.speed : Math.min(Math.max(42, cruise), Math.sqrt(cruise * cruise + saved))
-    heading.setLength(pace)
-    this.v.x = heading.x
-    this.v.z = heading.z
+    if (flight) this.v.copy(heading.setLength(flight.speed)).setY(-flight.sink)
+    else steerWings(this.v, heading, dt, pitch)
   }
 
   fly(wish, dt, input) {
     const zip = this.web?.kind === 'zip'
     // Keep the entire upward arc of jumps and launches before deploying.
     this.gliding =
-      !!input.glide && !input.dive && !this.web && !this.wall && (!!input.flight || this.v.y <= 0)
+      !!input.glide &&
+      !input.dive &&
+      !this.web &&
+      !this.wall &&
+      (this.gliding || !!input.flight || this.v.y <= 0)
     if (this.web) this.web.elapsed += dt
     let distance
     if (zip) {
@@ -333,7 +331,7 @@ export class Crawler {
       distance = delta.length()
       this.v.copy(delta).setLength(Math.min(ZIP_SPEED, distance / dt))
     } else if (this.web) swing(this, wish, dt)
-    else if (this.gliding) this.glide(wish, dt, input.flight)
+    else if (this.gliding) this.glide(wish, dt, input.flight, input.pitch)
     else {
       this.diving = !!input.dive && !this.wall
       if (this.diving) {
@@ -439,6 +437,11 @@ export class Crawler {
   }
 
   get outside() {
-    return !(Math.abs(this.p.x) < 209 && Math.abs(this.p.z) < 209 && this.p.y > -1.25 && this.p.y < 210)
+    return !(
+      Math.abs(this.p.x) < HALF_CITY - 1 &&
+      Math.abs(this.p.z) < HALF_CITY - 1 &&
+      this.p.y > -1.25 &&
+      this.p.y < CEILING
+    )
   }
 }
