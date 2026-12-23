@@ -11,7 +11,7 @@ const actions = [
   'KeyM',
   'Escape',
   null,
-  null,
+  'KeyG',
   'KeyR',
   'KeyT',
 ]

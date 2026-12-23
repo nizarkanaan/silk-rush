@@ -19,6 +19,7 @@ const symbols = {
   Zip: '<path d="m10 4 11-1-1 11m1-11L8 16m-4 4 1-1M3 14l3-3m4 10 3-3"/>',
   Jump: '<path d="M12 17V4M5 11l7-7 7 7M4 20h16" stroke-width="2.7"/>',
   Climb: '<path d="m4 18 6-6 6 6M4 10l6-6 6 6m5-13v26"/>',
+  Trick: '<path d="M6 5a9 9 0 1 0 6-2H8m3-2L8 3l3 4M7 13l4-1 2-4 1 4 4 1-4 1-2 4-1-4z"/>',
   Dive: '<path d="M12 3v17m-7-7 7 7 7-7M5 3v4m14-4v4"/>',
   Sling: '<path d="M3 3v4l7 7v7h4v-7l7-7V3M3 4l9 4 9-4M12 8v5"/>',
 }
@@ -33,6 +34,7 @@ const keyFor = {
   Climb: 'KeyE',
   Jump: 'Space',
   Dive: 'KeyX',
+  Trick: 'KeyG',
   Sling: 'KeyQ',
   map: 'KeyM',
   pause: 'Escape',
@@ -45,7 +47,7 @@ export function createTouch(input) {
   root.hidden = true
   root.innerHTML = `<div class="pad-tools">${pad('map', 'Map')}${pad('view', 'Switch view')}${pad('pause', 'Pause')}</div>
     <div id="stick" data-pad="Move" aria-label="Movement stick"><i></i></div>
-    ${['Sling', 'Climb', 'Dive', 'Jump', 'Swing', 'Zip', 'Wings'].map((name) => pad(name)).join('')}`
+    ${['Sling', 'Trick', 'Climb', 'Dive', 'Jump', 'Swing', 'Zip', 'Wings'].map((name) => pad(name)).join('')}`
   document.body.append(root)
   const stick = root.querySelector('#stick')
   const knob = stick.querySelector('i')

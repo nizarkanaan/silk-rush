@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-const trails = ['silk', 'nova', 'blaze', 'prism']
+const trails = ['silk', 'nova', 'blaze', 'prism', 'comet']
 
 // A very short history of two moving points, in world space. Banking away
 // from the line of travel reveals the curve that the player actually flew.
@@ -65,6 +65,12 @@ export function createWake(scene, root) {
           vec3 spectrum=.52+.48*cos(stripe+vec3(0.,4.19,2.094));
           gl_FragColor=vec4(1.65*spectrum*spectrum*spectrum+.035,fade.y*(1.-smoothstep(.75,1.,d))*1.18);
         }
+        if(trail==4){
+          float spiral=abs(fade.x-.57*cos(phase*.7));
+          float core=1.-smoothstep(.045,.24,spiral);
+          vec3 halo=mix(vec3(.035,.22,.76),vec3(.05,1.2,.83),1.-d);
+          gl_FragColor=vec4(halo+vec3(.98,.72,.35)*max(core,thread),fade.y*(1.-d+core));
+        }
         gl_FragColor.a=min(1.,gl_FragColor.a);
         #include <colorspace_fragment>
       }`,
@@ -86,12 +92,14 @@ export function createWake(scene, root) {
   return function draw(p, rig, dt) {
     const speed = p.v.length()
     const style = Math.max(0, trails.indexOf(rig.options?.trail))
-    const lifetime = style ? 0.32 : 0.17
-    const strength = p.gliding
-      ? 0.49 + 0.4 * T.MathUtils.smoothstep(speed, 18, 36)
-      : style
-        ? T.MathUtils.smoothstep(speed, 11, 25)
-        : T.MathUtils.smoothstep(speed, 17, 32) * 0.87
+    const lifetime = rig.flow ? 0.42 : style ? 0.32 : 0.17
+    const strength = rig.flow
+      ? T.MathUtils.smoothstep(speed, 4, 14)
+      : p.gliding
+        ? 0.49 + 0.4 * T.MathUtils.smoothstep(speed, 18, 36)
+        : style
+          ? T.MathUtils.smoothstep(speed, 11, 25)
+          : T.MathUtils.smoothstep(speed, 17, 32) * 0.87
     const enabled = rig.showBody && !rig.first && rig.options?.effects && !rig.options?.reduceTilt
     mesh.visible = sparks.visible = false
     const distance = previous.distanceTo(p.p)
@@ -137,9 +145,11 @@ export function createWake(scene, root) {
       for (let s = 0; s < 2; s++) {
         const point = path[i].points[s]
         tangent.subVectors(path[Math.max(0, i - 1)].points[s], path[Math.min(count - 1, i + 1)].points[s])
-        const width = style
-          ? 0.144 * (0.42 + 0.58 * life) * (0.12 + 0.88 * T.MathUtils.smoothstep(1 - life, 0, 0.08))
-          : 0.061 * life
+        const width =
+          (rig.flow ? 1.4 : 1) *
+          (style || rig.flow
+            ? 0.144 * (0.42 + 0.58 * life) * (0.12 + 0.88 * T.MathUtils.smoothstep(1 - life, 0, 0.08))
+            : 0.061 * life)
         side.crossVectors(tangent, eye.subVectors(rig.camera.position, point)).setLength(width)
         for (let j = 0; j < 2; j++) {
           const index = 4 * i + 2 * s + j

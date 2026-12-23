@@ -5,6 +5,8 @@ import { createNursery } from './rescue.js'
 import { createWake } from './wake.js'
 import { createWings } from './wings.js'
 import { createSpider } from './spider.js'
+import { createChases } from './chases.js'
+import { createLines } from './lines.js'
 import { createMoths } from './moths.js'
 import { createTide } from './tide.js'
 import { createStudio } from './studio.js'
@@ -97,6 +99,8 @@ export async function buildStage(canvas) {
   const drawNursery = createNursery(scene)
   const drawWake = createWake(scene, spider.root)
   const drawWings = createWings(scene, spider.root)
+  const lines = createLines(scene)
+  const chases = createChases(scene, world.boxes)
   const moths = createMoths(scene, world.boxes)
   const tideMoth = createMoths(scene, world.boxes, [[45, 45, -162, 0, -4, 0.68]])
   const drawTide = createTide(scene)
@@ -174,6 +178,8 @@ export async function buildStage(canvas) {
     updateSurfaces(dt, p.p, effects)
     breeze(cam, dt, p.p, effects)
     moths.draw(!run)
+    lines.draw(!run, p)
+    chases.draw(!run, p, rig.options.reduceTilt)
     tideMoth.draw(run?.water != null && (!run.caughtAt || run.time < run.caughtAt + 0.35))
     drawTide(run?.water ?? null, run?.time ?? 0)
     drawGhost(rig.options.ghost && run ? run.ghost : null, run?.time, p, dt)
@@ -226,7 +232,7 @@ export async function buildStage(canvas) {
     if (effects) {
       lighting ??= createLighting(renderer, sun, !touch)
       lighting.resize(canvas.width, canvas.height)
-      lighting.draw(scene, cam, rig.options.reduceTilt ? 0 : rig.widen)
+      lighting.draw(scene, cam, rig.options.reduceTilt ? 0 : rig.widen * (rig.flow ? 1.12 : 1))
     } else {
       // Shrinking releases the GPU attachments when enhanced graphics is disabled.
       lighting?.resize(1, 1)
@@ -234,5 +240,17 @@ export async function buildStage(canvas) {
     }
   }
   const pause = (rig) => lighting?.pause(rig.first ? 9 : Math.max(1, rig.distance))
-  return { boxes: world.boxes, map: world.map, moths, tideMoth, draw, resize, pause, setLook, preview }
+  return {
+    boxes: world.boxes,
+    map: world.map,
+    lines,
+    chases,
+    moths,
+    tideMoth,
+    draw,
+    resize,
+    pause,
+    setLook,
+    preview,
+  }
 }

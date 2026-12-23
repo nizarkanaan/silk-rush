@@ -189,3 +189,5 @@
     font-size: 1.08em;
   }
 }
+
+.looks:is(.wingGrid,.trailGrid) .lookBadge { height: 8.4vh; }

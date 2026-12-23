@@ -64,6 +64,8 @@ try {
   assert.ok(!leap.player.grounded && leap.player.velocity[1] > 8)
   assert.ok(leap.camera.pitch > sprint.camera.pitch + 0.05)
   assert.notDeepEqual(leap.player.forward, sprint.player.forward)
+  const flip = await frame([11], 100, [0, 0, 0, 0])
+  assert.equal(flip.player.trick, 'Front flip')
   assert.equal((await tap(9)).page, 'pause')
   assert.equal((await tap(9)).page, 'playing')
   assert.equal((await tap(8)).page, 'map')

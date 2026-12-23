@@ -47,6 +47,26 @@ These moves also work in the original timed courses. Wings are available in Open
 
 Chase **44 gold moths** across the nine districts. Get close to catch one for 250 points before the multiplier. They dart away when approached and return 12 seconds after a catch. The HUD shows catches in the current Open World session. The lifetime total, Dew and best combo are saved locally.
 
+### Open World activities
+
+**Golden moth chases** start as you move. Sprint off the Downtown roof, sprint across Lantern Park, or glide out of Copper Quay or Ember Works. A larger gold moth leaves a sparkling trail. Catch it within 20 seconds for 5 Dew and a combo link. Cut corners if you fall behind. In Lantern Park jump from the gold stripes. The moth escapes if you fall more than 110 m behind. Entering a secret line ends the chase so you can focus on the route. Chases are optional and don't stop free travel.
+
+**Flow** starts on your eighth combo link. Points double, the music adds an offbeat melody and the silk trail widens. Keep moving at 14 m/s or faster to hold Flow. Below that speed, the existing bar drains over 3.5 seconds. A new move refills part of the bar. A perfect release or near miss restores 15%, a vault restores 5% and other moves restore 10%. Try a low glide within 3 m of a surface at 17 m/s or faster. Flow leaves your velocity and steering unchanged.
+
+**Air tricks** work in Open World. Press **G** in the air for a front flip or hold it before jumping to start on takeoff. Steer sideways to roll or backwards to backflip. Straight after a swing, a neutral trick does a backflip. Land or fire a web to cancel immediately. Only completed tricks earn points. The camera stays level during the spin.
+
+**Secret lines** begin when you cross a violet diamond. Follow the mint gates in order. Your first finish or a faster time earns 5 Dew. Other finishes earn 2. The attempt ends if you go 8 seconds without a gate or stray more than 80 m from the next one. Return through the entry to try again or reset to your map launch.
+
+| Line | Starting tip |
+| --- | --- |
+| The Needle | From Zenith Row, dive east toward the high arch and bank right. Lose height at 10 m/s or more through the first mint gate. |
+| Carnival Express | From the Ferris wheel map launch, aim at the upper right rim. Time the gap between moving spokes and turn right over the coaster. |
+| The Underworld | Drop off the right side of Sunburst Bridge. Use two separate swings under the deck. |
+| Cloud Nine | Glide through the falls in Cloud Gardens and bank right at the far end. Keep your wings open at each gate. |
+| Street Racer | Drop to street level beside Chime Tower downtown. Sprint north, take two lefts and cross each gate at 14 m/s or faster. |
+
+Open **Records** from the home or pause menu to see your top speed, longest unbroken run, glide distance, airtime, consecutive perfect swing releases and best combo. A run ends after 0.65 s below 5 m/s. Fast travel and resets start a new run and rides don't add distance. Records and unlocks stay in this browser. A 100 m glide earns **Starling wings** and reaching Flow earns the **Comet trail**. Equip either for free in the Spider menu.
+
 ## Controls
 
 ### Touch
@@ -55,6 +75,7 @@ Chase **44 gold moths** across the nine districts. Get close to catch one for 25
 | --- | --- |
 | Left stick | Move or steer. Push to the gold rim to sprint. |
 | Swipe | Aim and look around. You can also drag while holding an action. |
+| Trick | Tap in midair. Use the stick to choose the spin. |
 | Jump | Tap for a short jump or wall kick. Hold for height and keep sprinting to chain jumps. |
 | Swing / Zip | Hold with a gold reticle to attach. If you miss, drag the same thumb onto a valid target. Release to coast. Hold Zip through arrival to land. |
 | Climb | Hold while moving into a wall or around an edge. Tap on a wall to grab or detach. |
@@ -78,6 +99,7 @@ In Sunburst Dive, swipe to aim through the next hoop, including up and down. In 
 | Right mouse | Hold to zip. Release to coast or hold through arrival to attach |
 | Q | Hold on a surface to charge the slingshot. Release to launch or press E to cancel |
 | X or Ctrl | Hold in the air to dive |
+| G | Air trick. Steer with A / D for a barrel roll or S for a backflip |
 | V | Hold to glide in Open World. Look down for speed and up for height |
 | N | Fade between sunset and moonlight. Night Flight always runs at night |
 | C | Switch between first and third person |
@@ -104,6 +126,7 @@ Press a controller button to activate it. The controls screen and movement tips 
 | Left stick / right stick | Move or steer / look. Push the left stick to the edge to sprint. |
 | RT / LT | Hold to swing / zip. Release to coast. |
 | A / X / B / Y | Jump or wall kick / climb or detach / dive / switch camera |
+| Right stick click | Air trick. Choose the direction with the left stick. |
 | LB / RB | Charge a slingshot / hold to glide |
 | Select / Start | Open World map / pause or resume |
 | D-pad up / down | Respawn / restart timed event |
@@ -190,8 +213,8 @@ Sunspot is available from the start. Finish a timed event for Bloom, score a 1,0
 
 **Dew** is earned in-game. A gold moth gives 1 Dew and each new rescue gives 4. Completing a timed event gives 5 Dew, or 8 for a new personal best including your first finish. Previous saves get credit for rescues already completed. Select a style in **Wings** or **Trails** to preview it, then use **Unlock & equip** to spend Dew. Re-equipping owned items is free.
 
-- **Wings** include the original Silk, Monarch (8 Dew), Aurora (12) and Dragon (18).
-- **Trails** include Silk, Nova (5 Dew), Blaze (10) and Prism (15). They appear at speed in third person with enhanced graphics enabled and reduced tilt off.
+- **Wings** include the original Silk, Monarch (8 Dew), Aurora (12), Dragon (18) and Starling (100 m glide).
+- **Trails** include Silk, Nova (5 Dew), Blaze (10), Prism (15) and Comet (reach Flow). They appear at speed in third person with enhanced graphics enabled and reduced tilt off.
 - The new bodies use custom geometry attached to the original Blender joints. The wing and trail patterns are rendered with shaders. All choices are cosmetic.
 
 Each course's fastest time doubles as its completion record. Times and settings use localStorage. They stay in the same browser profile and origin. Private browsing, blocked storage or moving a standalone file may prevent persistence. No accounts, backend, external APIs or paid services are required.
@@ -253,9 +276,10 @@ npm run test:rides
 npm run test:touch
 npm run test:sunburst
 npm run test:gamepad
+npm run test:flow
 ```
 
-For the browser suites, leave `npm run dev` running in another terminal or set `GAME_URL` to the preview URL or absolute file URL of the standalone game. The browser suite uses an isolated profile and writes screenshots to `output/browser/` and `output/flight-qa/`. The Sunburst suite checks a three-miss failure, a gold finish in both views, bonus Dew, the challenge link and a saved ghost. The controller suite simulates a standard gamepad, including a mid-swing disconnect. The night suite completes all nine rescues, tests dives and pull-ups in both views, spends Dew on cosmetics, checks flight failure and recovery, shares an aerial best, verifies unlocks after a reload and checks the synth mix with an offline audio render. The ride suite checks moving anchors, boarding, camera modes, release, jump and reset, with screenshots in `output/ride-qa/`. The `?manual` URL parameter freezes the normal animation clock for scripted input. The tests use `window.advanceTime(ms)` to step the same simulation and `window.render_game_to_text()` to inspect it.
+For the browser suites, leave `npm run dev` running in another terminal or set `GAME_URL` to the preview URL or absolute file URL of the standalone game. The browser suite uses an isolated profile and writes screenshots to `output/browser/` and `output/flight-qa/`. The Flow suite checks tricks, interrupted spins, in-flight scoring, a golden moth chase and milestone cosmetics after a reload. The Sunburst suite checks a three-miss failure, a gold finish in both views, bonus Dew, the challenge link and a saved ghost. The controller suite simulates a standard gamepad, including a mid-swing disconnect. The night suite completes all nine rescues, tests dives and pull-ups in both views, spends Dew on cosmetics, checks flight failure and recovery, shares an aerial best, verifies unlocks after a reload and checks the synth mix with an offline audio render. The ride suite checks moving anchors, boarding, camera modes, release, jump and reset, with screenshots in `output/ride-qa/`. The `?manual` URL parameter freezes the normal animation clock for scripted input. The tests use `window.advanceTime(ms)` to step the same simulation and `window.render_game_to_text()` to inspect it.
 
 - `touch.js` captures each finger separately and shares actions with desktop input. The touch suite uses Chromium phone emulation and simultaneous touch events. It checks both orientations, controls, glide and dive transfers, perfect release, the climbing trial and graphics changes. Screenshots go to `output/touch/`.
 - `movement.js`, `collision.js` and `web.js` run fixed 120 Hz physics with swept collision volumes, a moving surface frame and unilateral rope tension. The short sweeps use a static spatial index. The camera uses separate clearance sweeps in `camera.js`.
@@ -273,6 +297,7 @@ For the browser suites, leave `npm run dev` running in another terminal or set `
 - `courses.js` owns checkpoints, times and records. `daily.js` sets the calendar routes, `tide.js` defines the escape and renders the flood, and `ghost.js` animates a second copy of the rig. `looks.js` recolors the original spider's fur. `share.js` validates shared challenges.
 - `wings.js` stretches procedural silk between eight animated toes on the original Blender rig. `wake.js` trails the wingtips at speed. `flight.js` defines air currents and tests crossings of the actual ring plane. `hoops.js` shades the rings.
 - `rescue.js` checks flybys against city geometry and draws a family of tiny animated spiders with instanced shapes. `night.js` blends sky, fog and lights. `music.js` schedules an original 32-bar Web Audio score.
+- `chases.js` flies the golden moths along curved paths. `lines.js` defines short Open World routes. `tricks.js` tracks the time and direction of spins. `records.js` tracks personal bests and awards milestone gear.
 - `main.js` coordinates input, pause, reset and the frame loop. `screens.js` and `hud.js` handle menus and gameplay feedback.
 
 The Node suite drives each course in both views and checks ground, wall, roof, ceiling and corner transitions, camera clearance, chained jumps, vaults, wall runs, swing tension, release, zip, resets, invalid shots and storage. Playwright checks Open World, the four classic finishes, a dated challenge, High Tide failure and recovery, ghost playback, cosmetic unlocks, shared links and persistence after reload.

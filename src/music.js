@@ -95,7 +95,7 @@ export function createScore(ctx, noise) {
     shape(filter, rhythm, t, level, 0.002, length)
     src.start(t, Math.random(), length)
   }
-  function beat(index, t, night) {
+  function beat(index, t, night, flow) {
     const bar = Math.floor(index / 16)
     const i = index % 16
     const chord = chords[changes[bar]]
@@ -115,6 +115,11 @@ export function createScore(ctx, noise) {
       const v = [1, 3, 2, 4, 3, 2, 1, 4][i / 2]
       note(sparkle, warm, chord[v] + 12, t, 0.042, 0.65)
       hit(t, 7100, i % 4 ? 0.095 : 0.045, i === 14 ? 0.23 : 0.1)
+    }
+    // The offbeat answer leaves the main melody and the web cue clear.
+    if (flow && i % 4 === 3) {
+      const voice = [3, 1, 2, 4][(i - 3) / 4]
+      note(keys, glass, chord[voice] + 12, t, 0.058, 0.32)
     }
     if (i === 4 || i === 12) {
       hit(t, 1850, 0.23, 0.24)
@@ -138,7 +143,7 @@ export function createScore(ctx, noise) {
     index = 0,
     running = false,
     drive = -1
-  return ({ active, enabled, speed = 0, combo = 0, night = 0 }) => {
+  return ({ active, enabled, speed = 0, combo = 0, night = 0, flow = false }) => {
     const now = ctx.currentTime
     if (!active || !enabled) {
       if (running) mix.gain.setTargetAtTime(0, now, 0.034)
@@ -166,7 +171,7 @@ export function createScore(ctx, noise) {
       next += skipped * sixteenth
     }
     while (next < now + 0.22) {
-      beat(index, next + (index % 2 ? 0.014 : 0), night)
+      beat(index, next + (index % 2 ? 0.014 : 0), night, flow)
       next += sixteenth
       index = (index + 1) % total
     }

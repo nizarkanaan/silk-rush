@@ -14,12 +14,11 @@ const TAU = Math.PI * 2
 
 // Look a fraction of a stride ahead, including when the kick is buffered
 // before impact. The input grace period can outlast physical wall contact.
-function nearWall(p, reach) {
+function ahead(p, reach) {
   if (p.n.y !== 1 || p.web) return
   if (p.wall) return cast(p.boxes, p.p, p.wall.normal.clone().negate(), reach, RADIUS)
   const approach = p.v.lengthSq() > 0.01 ? p.v.clone().normalize() : p.facing
-  const hit = cast(p.boxes, p.p, approach, reach, RADIUS)
-  if (hit && !hit.normal.y) return hit
+  return cast(p.boxes, p.p, approach, reach, RADIUS)
 }
 
 // The Blender hierarchy supplies both the pivot locations and rest link lengths.
@@ -61,6 +60,8 @@ function legDriver(root, side, index) {
     dive,
     draw,
     glide,
+    curl,
+    landing,
   }) => {
     const cycle = (phase + offset) % 1
     const lift = Math.max(0, Math.sin(cycle * TAU)) * walk
@@ -87,9 +88,12 @@ function legDriver(root, side, index) {
     span.z += weight * (0.095 * flick - 0.06 * pull + 0.035 * ripple) * front
     span.x -= side * zip * 0.17
     span.z -= zip * 0.13
-    span.x += side * (draw * 0.08 - dive * 0.14)
-    span.z += dive * 0.21
-    span.y += dive * 0.05
+    // Spear the front pair into a dive, sweep the rest into the slipstream.
+    // Pull the knees in for the fastest part of a flip, then spread to land.
+    span.x += side * (draw * 0.08 - dive * 0.12 - curl * 0.1 + landing * 0.12)
+    span.z += dive * (index === 0 ? -0.08 : 0.2 + 0.02 * ripple)
+    span.z += front * (curl * 0.14 - landing * 0.075)
+    span.y += dive * (0.05 + 0.025 * ripple) - curl * 0.09 - landing * 0.12
     // Spread the four pairs to tension the web. The toes drive the inner
     // edge of the sail, so it flexes with the legs through every turn.
     span.x += side * glide * 0.21
@@ -142,28 +146,39 @@ export function rigSpider(root) {
     roll = 0,
     walk = 0,
     flight = 0,
+    descent = 0,
     dive = 0
   function animate(dt, p) {
     clock += dt
     const { grounded, v, n, facing } = p
     const webKind = p.web?.kind
     const draw = p.web?.charge ?? 0
+    // Retain the incoming fall speed across contact, even if the renderer
+    // skips the exact simulation tick when the spider touches down.
+    descent = grounded ? MathUtils.damp(descent, 0, 13, dt) : smoothstep(-v.y, 6, 28)
+    const landing = grounded && n.y === 1 ? descent : 0
     dive = MathUtils.damp(dive, p.diving ? 1 : 0, 16, dt)
     glide = MathUtils.damp(glide, p.gliding ? 1 : 0, 17, dt)
     roll = MathUtils.damp(roll, p.gliding ? p.glideBank * 0.54 : 0, 10, dt)
     const speed = v.length()
     const age = p.leap?.age ?? Infinity
     const reach = p.wall ? 0.6 : Math.max(0.7, speed * 0.095)
-    const wall = nearWall(p, reach)
+    const hit = ahead(p, reach)
+    const wall = hit && !hit.normal.y ? hit : null
+    // Open the legs and right the body just before impact. Reuse the
+    // stride sweep so a fast dive can anticipate a roof as well as a wall.
+    const approach = hit && hit.normal.y > 0.55 && v.y < 0 ? 1 - smoothstep(hit.distance, 0, reach) : 0
+    const trick = !grounded && !webKind && !hit && !p.wall && p.trick
+    const spin = trick ? Math.sin(trick.progress * Math.PI) ** 2 : 0
     const kick = age < 0.28 && !p.launchNormal.y && !wall
     const normal = wall?.normal ?? (kick ? p.launchNormal : null)
     const brace = wall ? 1 - smoothstep(wall.distance, 0, reach) : 0
     const spring = 1 - smoothstep(age, 0.018, 0.23)
-    const air = !grounded && !webKind ? 1 - brace : 0
+    const air = !grounded && !webKind ? 1 - brace - approach : 0
     const fall = smoothstep(-v.y, 1, 12) * air
     const tuck = (1 - smoothstep(Math.abs(v.y), 1, 9)) * air * (1 - spring)
     const target = basis(facing, n)
-    const tilt = air * (0.19 * smoothstep(v.y, 0, 10) + 0.17 * spring - 0.97 * dive) - 0.15 * fall
+    const tilt = air * (0.19 * smoothstep(v.y, 0, 10) + 0.17 * spring - 1.14 * dive) - 0.15 * fall
     const angle = Math.atan2(v.y, Math.hypot(v.x, v.z))
     target.multiply(pitch.setFromAxisAngle(RIGHT, MathUtils.lerp(tilt, angle * 0.85, glide)))
     if (p.gliding) target.multiply(pitch.setFromAxisAngle(ROLL, roll))
@@ -184,13 +199,17 @@ export function rigSpider(root) {
       const bank = floor ? 0.5 + 0.5 * smoothstep(floor.distance, 0, 0.65) : 1
       target.slerp(basis(along, normal), (kick ? spring : brace) * bank)
     }
+    if (trick) {
+      const turn = trick.sign * TAU * smoothstep(trick.progress, 0, 1)
+      target.multiply(pitch.setFromAxisAngle(trick.roll ? ROLL : RIGHT, turn))
+    }
     silk.turn(p, target, dt)
     // Limit the speed of a full about-face on cast or release.
-    if (webKind || (silk.pose.weight > 0.15 && !wall && !grounded)) {
+    if (webKind || (p.trick && hit) || (silk.pose.weight > 0.15 && !wall && !grounded)) {
       const turn = dt * (webKind ? silk.pose.castRate : 1)
       const angle = root.quaternion.angleTo(target)
       root.quaternion.rotateTowards(target, Math.min(22 * turn, angle * (1 - Math.exp(-22 * turn))))
-    } else root.quaternion.slerp(target, 1 - Math.exp(-dt * (wall ? 56 : 30)))
+    } else root.quaternion.slerp(target, 1 - Math.exp(-dt * (wall || landing ? 56 : 30)))
     localUp.copy(UP).applyQuaternion(root.quaternion)
     root.position.copy(p.p).addScaledVector(localUp, -FOOT_HEIGHT)
     inverse.copy(root.quaternion).invert()
@@ -233,9 +252,11 @@ export function rigSpider(root) {
       tuck,
       fall,
       planes,
-      dive,
+      dive: dive * (1 - spin) * (1 - approach),
       draw,
       glide,
+      curl: spin * (1 - 0.7 * glide),
+      landing,
     }
     for (const pose of legs) pose(motion)
     mantle.position.y =
@@ -245,9 +266,9 @@ export function rigSpider(root) {
       flight * 0.026 -
       brace * 0.022 -
       draw * 0.026 -
-      (grounded ? flight * 0.07 : 0)
+      (grounded ? flight * 0.07 + landing * (1 - flight) * 0.04 : 0)
     mantle.rotation.x =
-      Math.sin(clock * 2.8) * 0.017 + flight * (0.07 - silk.pose.weight * 0.145) + 0.1 * spring
+      Math.sin(clock * 2.8) * 0.017 + flight * (0.07 - silk.pose.weight * 0.145) + 0.1 * spring - 0.12 * spin
     mantle.rotation.z = Math.sin(phase * TAU) * walk * 0.044 - kickSide * (brace * 0.1 + spring * 0.18)
     silk.aimAbdomen(dt)
     if (grounded) return n

@@ -8,6 +8,8 @@ import { Crawler, HOME, STEP, UP } from './movement.js'
 import { Orbit } from './camera.js'
 import { aimWeb } from './web.js'
 import { beginSling, launchSling } from './slingshot.js'
+import { Records } from './records.js'
+import { clearTrick, updateTrick } from './tricks.js'
 import { Combo } from './combo.js'
 import { courses, readBest, Run } from './courses.js'
 import { dailyCourse } from './daily.js'
@@ -17,7 +19,7 @@ import { Ghost } from './ghost.js'
 import { earnedLooks, loadCollection, equip, items, rewardRun } from './collection.js'
 import { inspect } from './wardrobe.js'
 import { invitation, resultLink } from './share.js'
-import { $, show, tools } from './screens.js'
+import { $, clock, show, tools } from './screens.js'
 import { coach, hud, notify, resetHints } from './hud.js'
 import { sound, unlock, wind, music } from './sound.js'
 import { Rescue } from './rescue.js'
@@ -45,10 +47,13 @@ const prefsKey = 'silk-rush.options.v1'
 try {
   Object.assign(options, JSON.parse(localStorage.getItem(prefsKey)))
 } catch {}
-const save = () => {
+const persist = () => {
   try {
     localStorage.setItem(prefsKey, JSON.stringify(options))
   } catch {}
+}
+const save = () => {
+  persist()
   tools(options)
 }
 const playSound = (k) => sound(k, options)
@@ -68,6 +73,7 @@ let last = performance.now(),
   locked = false,
   fallback = false
 const keys = new Set()
+let trickTap = false
 const combo = new Combo()
 const rescue = new Rescue(options.rescued)
 options.flew ||= !!readBest(flightCourse)
@@ -76,6 +82,8 @@ options.escaped ||= !!readBest(tideCourse) || !!readBest(classicTide)
 options.raced ||=
   options.flew || options.escaped || !!readBest(diveCourse) || courses.some((c) => readBest(c))
 loadCollection(options, rescue.found.length)
+const records = new Records(options, persist)
+window.addEventListener('pagehide', () => records.flush())
 const availableLooks = () => earnedLooks(options, combo.best, rescue.found.length)
 let view
 function selectTab(slot = 'look') {
@@ -110,18 +118,20 @@ function menu() {
   })
 }
 function change(name) {
-  if (['settings', 'controls', 'looks', 'races', 'map'].includes(name)) back = page
+  if (['settings', 'controls', 'looks', 'races', 'map', 'records'].includes(name)) back = page
   if (name === 'home') run = null
   if (name === 'looks') selectTab()
   const leaveStudio = page === 'looks'
   page = name
   touch?.show(active(), run?.course.type)
   if (!active()) {
+    records.flush()
     if (p?.web) p.release(p.web.kind)
     if (['pause', 'map', 'result'].includes(name) && options.effects) stage?.pause(rig)
     wind(0)
     music({ active: false })
     keys.clear()
+    trickTap = false
     if (document.pointerLockElement) document.exitPointerLock()
   }
   menu()
@@ -175,8 +185,14 @@ function reset() {
   if (touch) touch.pending = null
   p.reset(run?.spawn ?? district.pose)
   combo.reset()
+  trickTap = false
+  clearTrick(p)
+  records.reset(p, combo)
+  rig.flow = false
   rescue.reset(p.p)
   stage.moths.reset(p.p)
+  stage.chases.reset()
+  stage.lines.reset()
   if (survival()) stage.tideMoth.reset(p.p, run.time === 0)
   if (!run && district.pose === HOME) p.facing.applyAxisAngle(UP, 0.55)
   let pitch = run ? -0.11 : district.pitch
@@ -214,6 +230,9 @@ async function init() {
   p = new Crawler(stage.boxes)
   rig = new Orbit(p, options)
   rig.rescue = rescue
+  rig.records = records
+  rig.lines = stage.lines
+  rig.chases = stage.chases
   rig.night = Number(options.night)
   stage.resize(rig.camera)
   reset()
@@ -282,7 +301,7 @@ document.addEventListener('click', async (e) => {
     if (id === 'tide') return start(tideCourse)
     return start(id === 'explore' ? null : courses[Number(id.slice(5))])
   }
-  if (['home', 'races', 'settings', 'controls', 'looks'].includes(id)) change(id)
+  if (['home', 'races', 'settings', 'controls', 'looks', 'records'].includes(id)) change(id)
   if (id.startsWith('look-') && availableLooks().some((l) => l.id === id.slice(5))) {
     view.look = options.look = id.slice(5)
     stage?.setLook(options.look)
@@ -402,6 +421,8 @@ function fireWeb(kind) {
     notify(error, 1, true)
     return false
   }
+  p.trick = null
+  trickTap = false
   playSound(kind)
   coach(kind === 'swing' ? 3 : 4)
   return true
@@ -409,6 +430,7 @@ function fireWeb(kind) {
 function releaseWeb(kind, timed = true) {
   const perfect = kind === 'swing' && p?.web?.perfect
   if (!p?.release(kind, timed) || !timed) return
+  if (!run && kind === 'swing') records.release(perfect)
   if (perfect) {
     if (!run) combo.add('Perfect release')
     notify('Perfect release!', 0.7)
@@ -456,6 +478,7 @@ function press(key, e = {}) {
   }
   if (!active()) return
   keys.add(key)
+  if (key === 'KeyG' && !run) trickTap = true
   if (key === 'KeyC') {
     rig.first = !rig.first
     coach(7)
@@ -499,6 +522,35 @@ function press(key, e = {}) {
     playSound(kicking ? 'kick' : 'jump')
     coach(1)
   }
+}
+
+// Give the current objective exclusive use of the navigation marker.
+function encounters() {
+  const gate = stage.lines.active?.index
+  const line = stage.lines.step(STEP, p)
+  if (stage.lines.active?.index > gate) playSound('gate')
+  const chase = stage.chases.step(STEP, p, !stage.lines.active && !line)
+  if (line?.type === 'finish') {
+    const pb = records.finishLine(line.line.id, line.time)
+    combo.add('Secret line')
+    notify(line.line.name + ' · ' + clock(line.time) + (pb ? ' · New best! +5 Dew' : ' · +2 Dew'), 2.5)
+    playSound('finish')
+  } else if (line?.type === 'miss') {
+    notify(line.reason || 'Line missed · Return to the start', 1.4, true)
+  } else if (line?.type === 'start') {
+    notify(line.line.name, 1)
+    playSound('go')
+  }
+  if (chase?.type === 'catch') {
+    combo.add('Golden chase')
+    options.dew += 5
+    records.best.chases++
+    persist()
+    notify('Golden moth caught! +5 Dew', 1.8)
+    playSound('finish')
+  } else if (chase?.type === 'start') {
+    playSound('moth')
+  } else if (chase?.type === 'miss') notify('Moth escaped', 0.9)
 }
 
 function step() {
@@ -569,6 +621,12 @@ function step() {
     notify(water ? 'Back on dry land' : 'Returned to safety')
   }
   if (!run) {
+    const trick = updateTrick(p, STEP, trickTap || keys.has('KeyG'), x, y)
+    trickTap = false
+    if (trick) {
+      combo.add(trick)
+      playSound('trick')
+    }
     const lastScore = combo.score
     combo.step(STEP, p, action)
     if (combo.label === 'Near miss' && combo.score > lastScore) playSound('skim')
@@ -593,6 +651,8 @@ function step() {
       playSound('rescue')
       combo.add('Spiderling saved')
     }
+    encounters()
+    if (records.step(STEP, p, combo)) playSound('flow')
   } else if (survival() && stage.tideMoth.step(STEP, p.p) && !run.caughtAt) {
     run.caughtAt = run.time
     playSound('moth')
@@ -671,6 +731,7 @@ function draw(dt) {
   const target = Number(nightFlight() || options.night)
   rig.night += Math.sign(target - rig.night) * Math.min(Math.abs(target - rig.night), dt / 1.8)
   const speed = page === 'countdown' ? 0 : !p.grounded && !nightFlight() ? p.v.length() : p.travelSpeed
+  rig.flow = !run && combo.flow
   wind(options.sound ? speed : 0)
   music({
     active: true,
@@ -678,6 +739,7 @@ function draw(dt) {
     enabled: options.sound && options.music,
     speed,
     combo: run ? 0 : combo.multiplier,
+    flow: rig.flow,
     night: rig.night,
   })
   hud(dt, rig, aim, run, remaining, locked, fallback, combo, touch, speed)
@@ -756,6 +818,8 @@ window.render_game_to_text = () =>
       perfect: !!p.web?.perfect,
       diving: p.diving,
       gliding: p.gliding,
+      trick: p.trick?.name ?? null,
+      trickProgress: p.trick?.progress,
     },
     camera: rig && {
       first: rig.first,
@@ -765,6 +829,22 @@ window.render_game_to_text = () =>
     },
     aim: aim?.error ?? coords(aim?.point),
     countdown: remaining,
+    records: records.best,
+    chase:
+      !run && stage?.chases.active
+        ? { remaining: stage.chases.active.remaining, target: coords(stage.chases.active.target) }
+        : null,
+    line:
+      !run && stage?.lines.active
+        ? {
+            id: stage.lines.active.line.id,
+            time: stage.lines.active.time,
+            index: stage.lines.active.index,
+            total: stage.lines.active.total,
+            target: coords(stage.lines.active.target),
+          }
+        : null,
+    nearbyLine: !run ? stage?.lines.nearby?.line.id : undefined,
     rescue:
       !run && p
         ? {
@@ -779,6 +859,8 @@ window.render_game_to_text = () =>
             label: combo.label,
             score: combo.score,
             multiplier: combo.multiplier,
+            flow: combo.flow,
+            time: combo.time,
             best: combo.best,
             moths: combo.moths,
             nearest: coords(stage.moths.nearest(p.p)),

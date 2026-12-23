@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-const skins = ['silk', 'monarch', 'aurora', 'dragon']
+const skins = ['silk', 'monarch', 'aurora', 'dragon', 'starling']
 
 // Four radial strands per side start on the animated feet. A single mesh
 // carries the curved membrane, radial threads and traveling glints.
@@ -113,6 +113,13 @@ export function createWings(scene, root) {
         if(wing==1) gl_FragColor=monarch(u,v,flash);
         if(wing==2) gl_FragColor=aurora(u,v,flash);
         if(wing==3) gl_FragColor=dragon(u,v,flash);
+        if(wing==4) {
+          float feather=abs(fract(v*3.)-.5);
+          float chevron=u+feather*.21;
+          vec3 dye=mix(vec3(.12,.01,.24),vec3(1.2,.035,.24),smoothstep(.05,.82,chevron));
+          float gold=smoothstep(.77,.86,chevron)+.65*silk(chevron*3.,.63)+.38*rim;
+          gl_FragColor=vec4(mix(dye,vec3(1.8,.95,.22),min(1.,gold))+flash*.18,.89+.1*rim);
+        }
         gl_FragColor.a*=extension;
         #include <colorspace_fragment>
       }`,
@@ -172,6 +179,10 @@ export function createWings(scene, root) {
           outer.x += 0.23 - 0.42 * scallop
           outer.z += 0.14 * v - 0.34 * scallop
           outer.y += 0.08 * Math.cos(v * 6.28)
+        } else if (skin === 4) {
+          const fan = Math.sin(Math.PI * v * 3) ** 2
+          outer.x += 0.25 * fan - 0.08
+          outer.z += 0.27 * v + fan * 0.19
         } else {
           outer.x -= 0.18 * scallop
           outer.z -= 0.14 * scallop

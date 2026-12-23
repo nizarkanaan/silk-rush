@@ -22,6 +22,7 @@ try {
         play({
           speed: i < 20 ? 0 : 29,
           combo: i < 20 ? 0 : 6,
+          flow: i >= 30 && i < 41,
           night: i < 20 ? 0 : 1,
           enabled: i < 41 || i >= 55,
           active: i < 73,

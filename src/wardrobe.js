@@ -46,7 +46,7 @@ export function wardrobe(options, available, view, back) {
         ? selected
           ? icon('check') + ' Equipped'
           : 'Equip'
-        : slot === 'look'
+        : item.goal
           ? icon('lock') + item.goal
           : dew + item.price + ' Dew'
       return `<div data-preview="${item.id}">
@@ -76,7 +76,7 @@ export function inspect(options, available, view) {
     if (item.id === 'tarantula') status += ' · ' + options.moths + ' / 10'
     if (item.id === 'orb' || item.id === 'frost') status += ' · ' + (options.rescued?.length ?? 0) + ' saved'
   }
-  const forSale = !unlocked && slot !== 'look'
+  const forSale = !unlocked && !item.goal
   if (forSale)
     status =
       options.dew < item.price

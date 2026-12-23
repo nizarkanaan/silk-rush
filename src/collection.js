@@ -9,12 +9,14 @@ export const items = {
     { id: 'monarch', name: 'Monarch', colors: ['#ff6233', '#ffe779'], price: 8 },
     { id: 'aurora', name: 'Aurora', colors: ['#be65ff', '#53ffff'], price: 12 },
     { id: 'dragon', name: 'Dragon', colors: ['#be144a', '#ff8036'], price: 18 },
+    { id: 'starling', name: 'Starling', colors: ['#ed2457', '#ffd167'], goal: 'Glide 100 m' },
   ],
   trail: [
     { id: 'silk', name: 'Silk', colors: ['#67dfff', '#ffcd69'], price: 0 },
     { id: 'nova', name: 'Nova', colors: ['#8047ff', '#ffc6ff'], price: 5 },
     { id: 'blaze', name: 'Blaze', colors: ['#e5362d', '#ffda3b'], price: 10 },
     { id: 'prism', name: 'Prism', colors: ['#58fff0', '#ff76cc'], price: 15 },
+    { id: 'comet', name: 'Comet', colors: ['#1c71e0', '#58ffe3'], goal: 'Reach Flow' },
   ],
 }
 export function earnedLooks(options, best, rescued) {
@@ -52,7 +54,7 @@ export function equip(options, slot, id, buy = false) {
   const item = items[slot].find((i) => i.id === id)
   if (!item) return false
   if (!owns(options, item)) {
-    if (!buy || options.dew < item.price) return false
+    if (item.goal || !buy || options.dew < item.price) return false
     options.dew -= item.price
     options.owned.push(item.id)
   }

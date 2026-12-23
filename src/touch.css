@@ -105,6 +105,7 @@ html.touch {
 }
 #pad [data-pad='Climb'],
 #pad [data-pad='Dive'],
+#pad [data-pad='Trick'],
 #pad [data-pad='Sling'],
 #pad [data-pad='Wings'] {
   font-size: 0.94em;
@@ -127,7 +128,12 @@ html.touch {
   left: calc(var(--pad-left) + 1.03 * var(--u));
   bottom: calc(var(--pad-bottom) + 2.6 * var(--u));
 }
-#pad:not([data-mode='free']) :is([data-pad='map'], [data-pad='Wings']),
+#pad [data-pad='Trick'] {
+  bottom: calc(var(--pad-bottom) + 2.6 * var(--u));
+  left: var(--pad-left);
+  color: #ffce87;
+}
+#pad:not([data-mode='free']) :is([data-pad='map'], [data-pad='Wings'], [data-pad='Trick']),
 #pad[data-mode='Flight'] > button {
   display: none;
 }
@@ -295,4 +301,24 @@ html.touch {
   .touch #rescue {
     top: 19%;
   }
+}
+.touch #record {
+  left: var(--pad-left);
+  top: calc(var(--pad-top) + 64px);
+  font-size: 12px;
+}
+.touch #record svg { display: none; }
+.touch .links i { display: none; }
+.touch .links .link { font-size: clamp(13px, 3.7vw, 16px); }
+@media(max-width: 420px),(orientation: landscape) and (max-width: 790px) {
+  .touch .links .link svg { display:none; }
+  .touch .numbers div { font-size: .82em; }
+  .touch .findLines { font-size: .91em; }
+}
+@media (orientation:portrait) {
+  .touch #record { font-size:11px; max-width:46vw; }
+  .touch #record span { display:none; }
+  .touch #record b { padding:0; border:0; }
+  .touch #combo { max-width:48vw; }
+  .touch #combo.flow { font-size:11px; }
 }

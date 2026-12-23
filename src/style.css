@@ -907,3 +907,95 @@ html:not(.touch) .panel:has([data-action=sunburst]) .course {
   transform: rotate(15deg);
 }
 #reticle.sight::after { left: 15px; transform: rotate(-15deg); }
+
+/* Keep records and Flow in the existing HUD margins. */
+#combo.flow {
+  background: linear-gradient(110deg,#1d3256f5,#39226df0);
+  box-shadow: inset 0 0 0 1px #85ffe888, 0 0 18px #36f8e83b;
+}
+#combo.flow strong { color: #acffee; font-size: 1.9em; }
+#combo.flow i { background: linear-gradient(90deg,#48ffdc,#fff5c1); }
+#record {
+  left: 2.6vw;
+  top: calc(3.6vh + 3.2em);
+  display: flex;
+  align-items: center;
+  gap: .45em;
+  background: #14132cdd;
+  padding: .52em .8em;
+  border-radius: 5px;
+  color: var(--gold);
+  font: italic 800 .98em/1 var(--display);
+}
+#record b { color: white; border-left: 1px solid #fff5; padding-left: .55em; }
+#record svg { width: 1.1em; height: 1.1em; }
+html:not(.touch) .links, html:not(.touch) .mainMenu .links {
+  justify-content: space-between;
+  font-size: min(.97em, calc(var(--menu) * .039));
+  gap: .32em;
+}
+.links .link { gap: .32em; }
+.scorecard { margin-bottom: 1.1em; }
+.scorecard header, .scorecard header span, .milestones span, .findLines > div {
+  display: flex;
+  align-items: center;
+  gap: .42em;
+}
+.scorecard header {
+  justify-content: space-between;
+  font: italic 800 1.35em var(--display);
+  text-transform: uppercase;
+  margin: .78em 0 .42em;
+  color: var(--gold);
+}
+.scorecard header span { color: #9cffe6; font-size: .81em; }
+.scorecard svg { height: 1.2em; width: 1.2em; }
+.numbers { display:grid; grid-template-columns: repeat(3, 1fr); gap: .28em; }
+.numbers div {
+  padding:.5em .72em;
+  background: linear-gradient(120deg,#353252eb,#1d193cd9);
+  color: #bdbad8;
+  font-weight: 600;
+}
+.numbers small {
+  display:block;
+  font: italic 700 .95em var(--display);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.numbers strong { font: italic 800 1.8em var(--display); color:white; }
+.milestones { display: flex; justify-content: space-between; gap: .35em; margin-top: .65em; }
+.milestones span { flex-wrap: wrap; font-size:.88em; color:#d1cbe9; }
+.milestones b { color:#fff; }
+.milestones .earned { color:#98ffe3; }
+.findLines { background: #15132cdb; padding: 0 .95em; }
+.findLines > div { gap: .9em; padding:.52em 0; }
+.findLines > div + div { border-top: 1px solid #ffffff22; }
+.findLines span { color:#ddd9f1; font-size:.91em; }
+.findLines strong { display:block; color:white; font: italic 800 1.25em var(--display); text-transform: uppercase; }
+.findLines b { color: var(--gold); margin-left:auto; font-variant-numeric:tabular-nums; }
+.findLines i {
+  display: grid;
+  place-items: center;
+  width: .92em;
+  height: .92em;
+  flex: none;
+  border: 2px solid #92ffec;
+  transform: rotate(45deg);
+}
+.findLines i:has(svg) { background: #92ffec; color:#131329; }
+.findLines i svg { transform: rotate(-45deg); width: .8em; height: .8em; }
+#marker.diamond {
+  background: #99ffed;
+  color: #171436;
+}
+#marker.diamond:not(.outside):after { border-top-color: #99ffed; }
+#marker.pursuit {
+  left: clamp(6em, var(--mark-x), calc(100% - 6em)) !important;
+  font-variant-numeric: tabular-nums;
+}
+#marker.entry { background: #e4c3ff; }
+#marker.entry:not(.outside):after { border-top-color: #e4c3ff; }
+@media (max-width: 970px) {
+  html:not(.touch) #record { top: calc(3.6vh + 95px); }
+}

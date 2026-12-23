@@ -1,3 +1,5 @@
+import { lines } from './lines.js'
+import { scorecard } from './scorecard.js'
 import { asset } from './assets.js'
 import { icon } from './icons.js'
 import { courses, readBest } from './courses.js'
@@ -17,7 +19,7 @@ function button(id, graphic, label, primary = false) {
 }
 const small = (id, graphic, label) =>
   `<button class="link" data-action="${id}">${icon(graphic)}${label}</button>`
-const links = `<div class="links">${small('controls', 'keyboard', 'Controls')}<i></i>${small('looks', 'silk', 'Spider')}<i></i>${small('settings', 'gear', 'Settings')}</div>`
+const links = `<div class="links">${small('controls', 'keyboard', 'Controls')}<i></i>${small('looks', 'silk', 'Spider')}<i></i>${small('records', 'cup', 'Records')}<i></i>${small('settings', 'gear', 'Settings')}</div>`
 const dayLabel = (c) => (c.day ? 'Daily · ' + c.day : c.type)
 function dailyButton() {
   const daily = dailyCourse()
@@ -37,6 +39,7 @@ const touchControls = [
   ['Climb', 'Hold while moving to grip a wall or round an edge.'],
   ['Sling', 'Hold on a roof to draw two webs. Release to launch.'],
   ['Wings', 'Tap to glide in Open World. Look down to gain speed or up to climb. Tap again to fold.'],
+  ['Trick', 'Tap in the air. Steer sideways to roll or back to flip.'],
   ['Dive', 'Hold in midair for a steep drop.'],
   ['Top bar', 'Tap the eye to switch views or the map to travel in Open World.'],
   ['Pause', 'Respawn, restart a race or turn on Moonlight in Settings.'],
@@ -69,6 +72,7 @@ const padControls = [
   ['X', 'Climb or detach'],
   ['B', 'Dive · Back in menus'],
   ['LB / RB', 'Hold for slingshot / silk wings'],
+  ['Right stick click', 'Trick in midair · steer to choose'],
   ['Y', 'Switch camera'],
   ['D-pad ↑ / ↓', 'Respawn / retry race'],
   ['Select / Start', 'Map / pause and resume'],
@@ -85,6 +89,7 @@ const controls = [
   ['Right mouse', 'Hold to zip, release to coast'],
   ['Q', 'Hold on a surface, release to slingshot'],
   ['X or Ctrl', 'Hold in free fall to dive'],
+  ['G', 'Air trick · A / D to roll, S to backflip'],
   ['V', 'Glide · look down to speed up, up to climb'],
   ['N', 'Switch sunset and moonlight'],
   ['C', 'Switch camera'],
@@ -125,7 +130,7 @@ export function show(
   const game = ['playing', 'countdown'].includes(page)
   const backdrop =
     ['pause', 'result', 'map'].includes(page) ||
-    (previous === 'pause' && ['settings', 'controls'].includes(page))
+    (previous === 'pause' && ['settings', 'controls', 'records'].includes(page))
   $('#art').hidden = game || backdrop || page === 'looks'
   $('#hud').hidden = !game
   $('#tools').hidden = game
@@ -169,6 +174,8 @@ export function show(
     screen.innerHTML = wardrobe(options, available, view, back)
     inspect(options, available, view)
   }
+  if (page === 'records')
+    screen.innerHTML = panel('Personal records', scorecard(options, combo, lines, clock) + back)
   if (page === 'races')
     screen.innerHTML = panel(
       'Races &amp; Challenges',

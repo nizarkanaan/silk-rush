@@ -9,6 +9,7 @@ const reticle = $('#reticle'),
   timer = $('#clock')
 const countdown = $('#counter'),
   streak = $('#combo'),
+  record = $('#record'),
   cue = $('#cue'),
   tips = $('#onboard'),
   motion = $('#motion'),
@@ -27,7 +28,8 @@ const hints = [
   'Hold <kbd>X</kbd> or <kbd>Ctrl</kbd> in the air to dive, then swing',
   'Press <kbd>N</kbd> to switch between moonlight and sunset',
   'In Open World, use <kbd>M</kbd> to launch from Zenith Row at 268 m, then hold <kbd>V</kbd> to glide',
-  'Catch gold moths and link different moves before the combo bar runs out',
+  'Tap <kbd>G</kbd> in midair · Steer for flips and rolls',
+  'Link moves to ×8 for Flow · Keep moving for double points',
 ]
 const padHints = [
   'Left stick to move · Right stick to look',
@@ -42,7 +44,8 @@ const padHints = [
   'Hold B in midair to dive, then swing',
   'Pause for settings and moonlight',
   'Select → Zenith Row for a high launch',
-  'Catch gold moths to earn Dew',
+  'Right stick click in midair for tricks',
+  'Link moves to ×8 for Flow · Keep moving for double points',
 ]
 const phoneHints = [
   'Left stick to move · Swipe to look',
@@ -57,7 +60,8 @@ const phoneHints = [
   'Hold Dive in midair · Catch a swing',
   'Pause for settings and moonlight',
   'Map → Zenith Row for a high launch',
-  'Catch gold moths to earn Dew',
+  'Tap Trick in midair · Steer to roll',
+  'Link moves to ×8 for Flow · Keep moving for double points',
 ]
 let life = 0,
   elapsed = 0,
@@ -78,6 +82,7 @@ export function coach(i) {
 }
 
 function motionLabel(p, fast) {
+  if (p.trick) return p.trick.name
   if (p.gliding) return p.v.y > 1 ? 'Pulling up' : p.v.y < -10 ? 'Diving' : 'Gliding'
   if (p.diving) return 'Diving'
   if (p.web?.kind === 'sling') return 'Slingshot'
@@ -130,11 +135,23 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
     const result = combo.score + combo.label + combo.unlocked
     if (streak.dataset.score !== result) {
       streak.dataset.score = result
-      streak.querySelector('strong').textContent = '×' + combo.multiplier
-      streak.querySelector('b').textContent = combo.score.toLocaleString() + ' pts'
-      streak.querySelector('small').textContent = combo.label + (combo.unlocked ? ' · Volt unlocked!' : '')
+      streak.classList.toggle('flow', combo.flow)
+      streak.querySelector('strong').textContent = combo.flow ? 'Flow' : '×' + combo.multiplier
+      streak.querySelector('b').textContent =
+        combo.score.toLocaleString() + (combo.flow ? ' · 2× pts' : ' pts')
+      streak.querySelector('small').textContent =
+        combo.label + (combo.unlocked && !combo.flow ? ' · Volt unlocked!' : '')
     }
     streak.querySelector('i').style.transform = 'scaleX(' + combo.time / LINK_TIME + ')'
+  }
+  const notice = !run && rig.records.notice
+  record.hidden = !notice
+  if (notice) {
+    const text = notice.text ?? notice.label + ' · ' + rig.records.best[notice.key] + ' ' + notice.unit
+    if (!record.firstChild) record.innerHTML = icon('cup') + '<span></span><b></b>'
+    const title = notice.unlock ? 'Unlocked' : 'New record'
+    if (record.children[1].textContent !== title) record.children[1].textContent = title
+    if (record.lastChild.textContent !== text) record.lastChild.textContent = text
   }
   if (!run) {
     const wallet = $('#wallet')
@@ -178,7 +195,23 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
             (mobile || pad ? ' / 9 home · Check map' : ' / 9 home · M to find the others')) +
       '</small></span>'
   }
-  if (!run) {
+  const chase = rig.chases.active
+  const line = rig.lines.active
+  const nearby = rig.lines.nearby
+  if (!run && (chase || line || nearby)) {
+    const objective = chase || line || nearby
+    const title = chase
+      ? 'Gold moth · ' + Math.ceil(chase.remaining) + 's'
+      : line
+        ? line.index + 1 + ' / ' + line.total + ' · ' + clock(line.time).slice(0, -1)
+        : nearby.line.name
+    marker.hidden = false
+    placeMarker(objective.target.clone(), rig, title, !!line)
+    if (line) marker.classList.add('diamond')
+    else if (nearby && !chase) marker.classList.add('entry')
+    // Don't cover the moth, or the sight line through a gate.
+    marker.classList.add('pursuit')
+  } else if (!run) {
     const child = rig.options.track && !rescue.flash && rescue.nearest(p.p)
     marker.hidden = !child || child.point.distanceTo(p.p) > 160
     if (!marker.hidden) {
@@ -306,6 +339,11 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
       .replace('<kbd>E</kbd>', pad ? 'X' : 'Climb')
       .replace('<kbd>W</kbd>', 'forward')
       .replace('<kbd>Right mouse</kbd>', pad ? 'LT' : 'Zip')
+  if (!run && rig.options.tips && !perfect && !sling && !p.wall) {
+    if (line) tip = line.line.goal + (line.line.swings ? ' · ' + line.swings + '/' + line.line.swings : '')
+    else if (chase) tip = 'Catch the golden moth · +5 Dew'
+    else if (nearby && !p.web) tip = 'Secret line · ' + (nearby.line.approach ?? nearby.line.goal)
+  }
   if (!mobile && !pad && !locked && !fallback)
     tip = 'Click the city to capture the mouse &nbsp; · &nbsp; <kbd>Esc</kbd> Pause'
   if (!pad && fallback && tip.includes(hints[0]))
