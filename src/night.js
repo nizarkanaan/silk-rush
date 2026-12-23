@@ -68,7 +68,10 @@ export function createNight(scene, sky, sun) {
   ].map(([color, target]) => [color, color.clone(), new Color(target)])
   const power = sun.intensity
   let previous
-  return (amount) => {
+  return (amount, dt, camera) => {
+    // A high camera looks through clear air before reaching street-level
+    // haze. Hold the foreground colour longer to keep the next roof readable.
+    scene.fog.near = 48 + 122 * MathUtils.smoothstep(camera.position.y, 40, 248)
     const t = MathUtils.clamp(amount, 0, 1)
     if (t === previous) return
     previous = nightMix.value = t
@@ -146,7 +149,7 @@ export const skyFragment = `
     vec3 light=keyDirection;
     float dist=length(light-d);
     float sunset=exp(-dist*1.4);
-    vec3 sky=mix(vec3(1.05,.46,.32),vec3(.42,.14,.38),smoothstep(.015,.43,h));
+    vec3 sky=mix(vec3(1.09,.43,.235),vec3(.36,.095,.34),smoothstep(.015,.43,h));
     sky=mix(sky,vec3(.054,.074,.33),smoothstep(.22,.78,h));
     sky=mix(sky,vec3(.028,.044,.22),smoothstep(.7,1.,h));
     // View the clouds on a tilted, slowly drifting layer. An offset sample
@@ -178,8 +181,8 @@ export const skyFragment = `
     vec3 rel=d-light*dot(d,light);
     vec2 ang=vec2(dot(rel,normalize(cross(vec3(0.,1.,0.),light))),rel.y)/max(.01,length(rel));
     float beam=smoothstep(.47,.65,field(ang*.83))+.38*smoothstep(.48,.67,field(ang*2.4));
-    sky+=vec3(.37,.164,.032)*beam*exp(-dist*2.15)*(1.-cover*.68);
-    sky+=vec3(.61,.24,.014)*exp(-dist*2.9)+vec3(1.36,.72,.10)*exp(-dist*9.);
+    sky+=vec3(.21,.109,.042)*beam*exp(-dist*2.15)*(1.-cover*.68);
+    sky+=vec3(.54,.196,.019)*exp(-dist*2.9)+vec3(1.17,.58,.14)*exp(-dist*9.);
     sky+=vec3(1.84,1.29,.85)*(1.-smoothstep(.068,.070,dist));
     if(night>.0) {
       vec3 axis=light;

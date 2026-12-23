@@ -151,7 +151,23 @@ export function zenithScene(scene) {
   // Inlaid gold runway and ice blue landing marks on the launch pair.
   for (const s of sides) {
     light(ivory, -15 + s, 268.024, -375 - s, 0.15, 0.03, 10.8, 0, Math.PI / 4)
+    // Art Deco edging points down the diagonal launch path. All strips
+    // go into the existing two batches, flush with the playable surfaces.
+    for (const [d, span] of [
+      [4.92, 0.12],
+      [4.7, 0.04],
+      [4.59, 0.04],
+    ]) {
+      part(brass, -15 + s * d, 268.009, -375, span, 0.014, 9.9)
+      part(brass, -15, 268.009, -375 + s * d, 9.9, 0.014, span)
+    }
     light(mint, -15 + s * 4, 252.04, -345, 0.24, 0.04, 19)
+  }
+  for (const d of [3.25, 3.64, 4.03]) {
+    const length = 1.5 - (d - 3.25)
+    part(steel, -15 + d - length / 2, 268.01, -375 + d, length, 0.014, 0.15)
+    part(steel, -15 + d, 268.01, -375 + d - length / 2, 0.15, 0.014, length)
+    light(gold, -15 + d, 268.025, -375 + d, 0.14, 0.018, 0.14, 0, Math.PI / 4)
   }
   for (let j = 0; j < 3; j++)
     light(gold, -14 + j, 268.025, -374 + j, 2.5 - j * 0.55, 0.035, 0.25, 0, Math.PI / 4)

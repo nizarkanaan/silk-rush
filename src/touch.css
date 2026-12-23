@@ -221,7 +221,7 @@ html.touch {
   text-align: center;
 }
 .touch #message {
-  top: 26%;
+  top: 29%;
 }
 .touch #onboard {
   bottom: var(--pad-bottom);

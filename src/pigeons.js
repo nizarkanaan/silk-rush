@@ -6,7 +6,7 @@ export function rooftopPigeons(scene) {
   function pair(x, roof, z, yaw) {
     for (const s of [-1, 1]) {
       const home = new T.Vector3(x + s * 0.64 * Math.cos(yaw), roof + 0.064, z - s * 0.64 * Math.sin(yaw))
-      birds.push({ home, yaw, s, lift: 0, flying: false, pos: home.clone(), bearing: yaw + s * 1.2 })
+      birds.push({ home, yaw, s, lift: 0, alarm: 0, beat: s, pos: home.clone(), bearing: yaw + s * 1.2 })
     }
   }
   pair(5.16, 18, 6.9, -Math.PI / 2)
@@ -16,6 +16,14 @@ export function rooftopPigeons(scene) {
   pair(-5.16, 20, 46, Math.PI / 2)
   pair(-16.4, 13, 5.16, Math.PI)
   pair(-13.5, 26, -24.84, Math.PI)
+  pair(-162, 14, 90.16, Math.PI)
+  pair(144.84, 18, 36.5, Math.PI / 2)
+  pair(36.5, 44, -144.84, Math.PI)
+  pair(-64.16, 8, 166.5, Math.PI / 2)
+  pair(-15, 252, -354.84, Math.PI)
+  pair(264.84, 104, 16.5, Math.PI / 2)
+  pair(35.16, 50, 347.5, -Math.PI / 2)
+  pair(-294.84, 63, 21, -Math.PI / 2)
 
   // All body parts, wings and contact shadows share one instanced draw.
   const mesh = new T.InstancedMesh(
@@ -30,8 +38,11 @@ export function rooftopPigeons(scene) {
   const root = new T.Object3D()
   const shape = new T.Object3D()
   const next = new T.Vector3()
+  const previous = new T.Vector3()
+  const approach = new T.Vector3()
   const color = new T.Color()
   let cursor = 0,
+    painted = 0,
     clock = 0
 
   function part(tint, x, y, z, w, h, d, tilt = 0) {
@@ -40,7 +51,7 @@ export function rooftopPigeons(scene) {
     shape.rotation.z = tilt
     shape.updateMatrix()
     shape.matrix.premultiply(root.matrix)
-    if (!mesh.count) mesh.setColorAt(cursor, color.setHex(tint))
+    if (cursor >= painted) mesh.setColorAt(cursor, color.setHex(tint))
     mesh.setMatrixAt(cursor++, shape.matrix)
   }
 
@@ -48,16 +59,34 @@ export function rooftopPigeons(scene) {
   return (dt, player) => {
     clock += dt
     cursor = 0
-    for (const [i, bird] of birds.entries()) {
+    // Look just ahead along a fast approach. Ignore map travel and respawns.
+    approach.subVectors(player, previous)
+    const step = approach.length()
+    if (dt > 0 && dt < 0.2 && step <= 80 * dt) approach.multiplyScalar(0.2 / dt)
+    else approach.set(0, 0, 0)
+    approach.add(player)
+    previous.copy(player)
+    for (let i = 0; i < birds.length; i++) {
+      const bird = birds[i]
       const { home, s, yaw, pos } = bird
-      const distance = player?.distanceTo(home) ?? Infinity
-      if (distance < 5.45 + 0.12 * s) bird.flying = true
-      if (distance > 5.8 && bird.lift === 1) bird.flying = false
-      bird.lift = T.MathUtils.clamp(bird.lift + dt * (bird.flying ? 1.35 : -0.7), 0, 1)
-      const f = bird.lift,
-        phase = clock * 2.6 + i * 0.7
-      const side = f * (s * 1.5 + 2.4 * Math.sin(phase))
-      const out = f * (4.7 + 2.4 * Math.cos(phase))
+      const d2 = player.distanceToSquared(home)
+      if (d2 >= 68 ** 2) {
+        bird.alarm = bird.lift = 0
+        continue
+      }
+      const size = 1 - T.MathUtils.smoothstep(d2, 52 ** 2, 68 ** 2)
+      root.scale.setScalar(size)
+      // Stagger the pair's takeoff. Let the birds circle until the roof is
+      // clear for a moment so stopping at the lip never retriggers a landing.
+      const close = approach.distanceToSquared(home)
+      if (player.y >= home.y - 0.8 && Math.min(d2, close) < (4.7 + s * 0.45) ** 2)
+        bird.alarm = 1.28 + s * 0.14
+      else if (d2 > 7 ** 2) bird.alarm = Math.max(0, bird.alarm - dt)
+      bird.lift = T.MathUtils.clamp(bird.lift + dt * (bird.alarm ? 1.65 : -0.76), 0, 1)
+      const f = T.MathUtils.smoothstep(bird.lift, 0, 1),
+        phase = clock * 2.35 + i * 0.45
+      const side = f * (s * 2.25 + 1.65 * Math.sin(phase))
+      const out = f * (4.7 + 1.65 * Math.cos(phase))
       next.set(
         home.x + side * Math.cos(yaw) + out * Math.sin(yaw),
         home.y + f * (5.4 + s * 0.65 + 0.22 * Math.cos(phase * 2)),
@@ -74,6 +103,8 @@ export function rooftopPigeons(scene) {
       part(0x38374d, 0, 0, 0, 0.24 * shade, 0.008, 0.15 * shade)
 
       root.position.copy(pos)
+      const clearance = T.MathUtils.smoothstep(player.distanceToSquared(pos), 0.6 ** 2, 1.9 ** 2)
+      root.scale.setScalar(Math.max(0.001, size * clearance))
       root.rotation.y = bird.bearing
       root.updateMatrix()
       const spread = Math.min(1, 5 * f)
@@ -85,7 +116,8 @@ export function rooftopPigeons(scene) {
       part(0x358c90, 0, y - 0.1, z - 0.038, 0.142, 0.136, 0.133)
       part(0x646987, 0, y, z, 0.135, 0.145, 0.138)
       part(0xffad54, 0, y - 0.016, z + 0.143, 0.054, 0.038, 0.093)
-      const flap = spread * Math.sin(clock * 28 + i) * 0.95
+      bird.beat += dt * (bird.alarm ? 28 : 15)
+      const flap = spread * Math.sin(bird.beat) * (bird.alarm ? 0.95 : 0.44)
       for (const wing of [-1, 1]) {
         part(0x1a1227, wing * 0.108, y + 0.022, z + 0.046, 0.026, 0.031, 0.031)
         part(0xfb935e, wing * 0.079, 0.075, 0, 0.023, 0.093, 0.031)
@@ -115,6 +147,15 @@ export function rooftopPigeons(scene) {
       }
     }
     mesh.count = cursor
-    mesh.instanceMatrix.needsUpdate = true
+    mesh.visible = cursor > 0
+    if (cursor > painted) {
+      painted = cursor
+      mesh.instanceColor.needsUpdate = true
+    }
+    if (cursor) {
+      mesh.instanceMatrix.clearUpdateRanges()
+      mesh.instanceMatrix.addUpdateRange(0, cursor * 16)
+      mesh.instanceMatrix.needsUpdate = true
+    }
   }
 }

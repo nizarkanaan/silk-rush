@@ -81,6 +81,7 @@ export function swing(player, wish, dt) {
   const radial = (web.length ** 2 - distance ** 2 - speedSq * dt * dt) / (2 * distance * dt)
   const taut = v.dot(outward) > radial
   if (taut) {
+    if (web.firstTension == null) web.firstTension = web.elapsed
     v.projectOnPlane(outward)
     // Directly below the anchor there may be no lateral motion to steer by.
     if (v.lengthSq() < 1e-8) v.copy(player.forward).projectOnPlane(outward)

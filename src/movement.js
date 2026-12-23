@@ -364,7 +364,7 @@ export class Crawler {
     this.detach()
   }
 
-  glide(wish, dt, flight, pitch) {
+  glide(wish, dt, flight, pitch, sight) {
     this.diving = false
     this.diveDrop = 0
     this.leap = null
@@ -378,7 +378,7 @@ export class Crawler {
     heading.applyAxisAngle(UP, this.glideBank * 3.9 * dt)
 
     if (flight) this.v.copy(heading.setLength(flight.speed)).setY(-flight.sink)
-    else steerWings(this.v, heading, dt, pitch)
+    else steerWings(this.v, heading, dt, pitch, sight)
   }
 
   fly(wish, dt, input) {
@@ -398,7 +398,7 @@ export class Crawler {
       const speed = Math.max(ZIP_SPEED, this.web.entrySpeed)
       this.v.copy(delta).setLength(Math.min(speed, distance / dt))
     } else if (this.web) swing(this, wish, dt)
-    else if (this.gliding) this.glide(wish, dt, input.flight, input.pitch)
+    else if (this.gliding) this.glide(wish, dt, input.flight, input.pitch, input.sight)
     else {
       this.diving = !!input.dive && !this.wall
       if (this.diving) {

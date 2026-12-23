@@ -18,6 +18,70 @@ export function horizon(scene) {
     c.fillRect(...bounds)
   }
   const base = 318
+  function silhouette(color, path) {
+    c.fillStyle = color
+    c.fill(new Path2D(path))
+  }
+  // Hand-painted facets and receding ridgelines share the skyline texture.
+  // Leave open sky between the peaks along the west bay.
+  function ridge(x, y, w) {
+    c.save()
+    c.translate(x, y)
+    c.scale(w / 200, (base - y) / 250)
+    const rock = c.createLinearGradient(0, 0, 0, 178)
+    rock.addColorStop(0, '#ac6a88')
+    rock.addColorStop(1, '#f39c8d')
+    silhouette(
+      rock,
+      'M-310 250 -165 94 -134 110 -111 74 -95 77 -53 27 -30 33 0 0 42 24 69 62 84 58 142 115 166 107 280 250Z',
+    )
+    silhouette(
+      '#f49b7f',
+      'M0 0 -18 46 -36 49 -51 75 -68 79 -97 141 -124 149 -224 221 -119 104 -53 27 -30 33Z',
+    )
+    silhouette('#fdc087', 'M-53 27 -30 33 0 0 -24 38 -22 27 -61 62 -48 34 -81 56Z M-95 77 -111 74 -134 110Z')
+    silhouette('#eb8481', 'M0 0 18 30 69 62 42 24Z M-53 69 -70 73 -95 110Z')
+    silhouette('#ffb584', 'M84 58 142 115 115 101 105 89 94 87 97 96 67 62Z M0 0 22 19 17 24 42 32 22 29Z')
+    silhouette('#c46f8c', 'M-220 250 -53 133 -20 125 4 88 34 106 52 132 112 145 246 250Z')
+    silhouette('#e58785', 'M-128 197 -56 136 -29 147 4 88 -19 142 -38 157Z M4 88 42 156 36 126Z')
+    c.restore()
+  }
+  ridge(740, 39, 259)
+  ridge(1090, 127, -155)
+  ridge(1990, 75, 314)
+  ridge(3310, 84, -283)
+
+  // Paired glass sails carrying a suspended promenade across the bay.
+  function sails(x, y, size) {
+    c.save()
+    c.translate(x, y)
+    c.scale(size, size)
+    for (const side of [-1, 1]) {
+      c.save()
+      c.scale(side, 1)
+      c.strokeStyle = '#9a5985'
+      c.lineWidth = 2
+      c.beginPath()
+      c.moveTo(49, 57)
+      c.quadraticCurveTo(94, 149, 202, 148)
+      c.stroke()
+      for (let i = 0; i < 13; i++) {
+        const t = i / 13
+        const top = 57 + 184 * t - 93 * t * t
+        rect('#965783', 49 + 90 * t + 63 * t * t, top, 1, 155 - top)
+      }
+      silhouette('#5b467e', 'M17 0 47 36 65 111 73 245 24 245 31 99Z')
+      silhouette('#ac5783', 'M17 0 47 36 65 111 45 78Z')
+      silhouette('#ffd79a', 'M17 0 34 64 47 149 41 147Z')
+      silhouette('#e7828b', 'M47 36 58 100 65 130 65 111Z')
+      for (let j = 0; j < 16; j++) rect('#ffd79dbb', 35 + 0.61 * j, 58 + 6 * j, 9 + 0.54 * j, 1.6)
+      c.restore()
+    }
+    rect('#714a78', -205, 151, 410, 10)
+    rect('#ffd49d', -205, 153, 410, 2)
+    for (let i = -190; i <= 190; i += 12) rect('#fff39f', i, 148, 1.8, 3)
+    c.restore()
+  }
   function needle(x, y, shade, lit) {
     // A tapered communications spire with two illuminated observation decks.
     const bands = [0, 18, 32, 41, 66, 82, 118, 186]
@@ -39,9 +103,9 @@ export function horizon(scene) {
     rect('#ffe493', x - 1, y, 2, 3)
   }
   const layers = [
-    ['#c18499', '#eda597', 1.1],
-    ['#936d92', '#c48b99', 0.85],
-    ['#615783', '#a26e8b', 0.52],
+    ['#a9668d', '#e88f87', 1.04],
+    ['#795887', '#c46f8c', 0.85],
+    ['#4d497e', '#965c87', 0.52],
   ]
   for (const [shade, lit, scale] of layers) {
     for (let x = -16; x < canvas.width; x += 10 + rand() * 27) {
@@ -69,7 +133,9 @@ export function horizon(scene) {
         }
       }
     }
-    if (scale === 0.85)
+    if (scale === 0.85) {
+      sails(510, 58, 0.94)
+      sails(3137, 70, 0.86)
       for (const [x, y] of [
         [344, 48],
         [1750, 13],
@@ -77,11 +143,12 @@ export function horizon(scene) {
         [3633, 24],
       ])
         needle(x, y, shade, lit)
+    }
   }
   c.globalCompositeOperation = 'source-atop'
   const haze = c.createLinearGradient(0, 40, 0, 320)
   haze.addColorStop(0, '#ffb69c10')
-  haze.addColorStop(0.6, '#ffad9450')
+  haze.addColorStop(0.6, '#fe929631')
   haze.addColorStop(1, '#e6a2a2e0')
   rect(haze, 0, 0, canvas.width, base)
   c.globalCompositeOperation = 'source-over'
@@ -100,8 +167,8 @@ export function horizon(scene) {
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-       vec3 dusk=diffuseColor.rgb*vec3(.15,.13,.82);
-       dusk+=vec3(.64,.57,.43)*smoothstep(.4,.65,diffuseColor.g);
+       vec3 dusk=diffuseColor.rgb*vec3(.195,.14,.83);
+       dusk+=vec3(.48,.61,.94)*smoothstep(.26,.70,diffuseColor.g);
        diffuseColor.rgb=mix(diffuseColor.rgb,dusk,night);
        vec3 haze=mix(vec3(.67,.34,.40),vec3(.114,.052,.30),night);
        diffuseColor.rgb=mix(haze,diffuseColor.rgb,smoothstep(.15,.38,vMapUv.y));`,

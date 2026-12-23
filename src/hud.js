@@ -29,6 +29,21 @@ const hints = [
   'In Open World, use <kbd>M</kbd> to launch from Zenith Row at 268 m, then hold <kbd>V</kbd> to glide',
   'Catch gold moths and link different moves before the combo bar runs out',
 ]
+const padHints = [
+  'Left stick to move · Right stick to look',
+  'Tap A to jump · Hold for extra height',
+  'Push the left stick to the edge to sprint',
+  'Aim high for gold · Hold RT to swing',
+  'Hold LT to zip · Release to coast',
+  'Hold LT to the wall to stick',
+  'Hold X to wrap over edges',
+  'Y Switch view · D-pad up Respawn · Start Pause',
+  'Hold LB on a roof · Release to launch',
+  'Hold B in midair to dive, then swing',
+  'Pause for settings and moonlight',
+  'Select → Zenith Row for a high launch',
+  'Catch gold moths to earn Dew',
+]
 const phoneHints = [
   'Left stick to move · Swipe to look',
   'Hold Jump for extra height',
@@ -82,11 +97,21 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
   const mobile = !!touch
   const p = rig.player
   const flight = run?.course.type === 'Flight'
-  reticle.hidden = flight
+  const freePitch = run?.course.freePitch
+  const pad = document.documentElement.classList.contains('gamepad')
+  reticle.hidden = flight && !freePitch
   const sling = p.web?.kind === 'sling'
   const perfect = p.web?.perfect
   const charge = p.web?.charge
-  reticle.className = perfect || charge === 1 ? 'ready' : p.web ? 'fired' : hit.error ? '' : 'valid'
+  reticle.className = flight
+    ? 'sight'
+    : perfect || charge === 1
+      ? 'ready'
+      : p.web
+        ? 'fired'
+        : hit.error
+          ? ''
+          : 'valid'
   if (p.web?.approach) {
     reticle.classList.add('gather')
     reticle.style.setProperty('--catch', p.web.approach + 'turn')
@@ -96,7 +121,7 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
     cue.textContent = perfect
       ? 'Release!'
       : charge === 1
-        ? mobile
+        ? mobile || pad
           ? 'Release!'
           : 'Release Q!'
         : 'Draw · ' + Math.floor(charge * 100) + '%'
@@ -149,7 +174,8 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
         ? '5 home · Frost unlocked'
         : rescue.complete
           ? 'Family reunited · Orb weaver unlocked'
-          : rescue.found.length + (mobile ? ' / 9 home · Check map' : ' / 9 home · M to find the others')) +
+          : rescue.found.length +
+            (mobile || pad ? ' / 9 home · Check map' : ' / 9 home · M to find the others')) +
       '</small></span>'
   }
   if (!run) {
@@ -158,6 +184,13 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
     if (!marker.hidden) {
       placeMarker(child.point.clone(), rig, icon('silk') + ' Rescue ' + child.name)
       marker.classList.add('lost')
+      // A short toast takes priority over a nearby rescue label.
+      if (
+        !feedback.hidden &&
+        Math.abs(parseFloat(marker.style.left) - 50) < (mobile ? 34 : 15) &&
+        Math.abs(parseFloat(marker.style.top) - (mobile ? 32 : 25)) < 10
+      )
+        marker.hidden = true
       // Leave the bottom of the viewport free for the movement coach.
       if (parseFloat(marker.style.top) > 78) marker.style.top = '78%'
       marker.style.setProperty('--baby', child.color)
@@ -193,7 +226,14 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
       icon('timer') +
       clock(run.time)
     if (remaining > 0) tip = courseDescription(run.course)
-    else if (flight && rig.options.tips && run.index < 3)
+    else if (freePitch && rig.options.tips) {
+      if (run.index < 2)
+        tip =
+          (pad ? 'Right stick' : mobile ? 'Swipe' : 'Mouse or WASD') + ' to steer · Aim for the mint center'
+      if (run.index === 2) tip = 'Bank right after ring 3'
+      if (run.index === 7 || run.index === 8) tip = 'Dive under the bridge'
+      if (run.index === 9) tip = 'Pull up!'
+    } else if (flight && rig.options.tips && run.index < 3)
       tip = mobile
         ? 'Swipe to steer · Mint center boosts speed'
         : 'Mouse or <kbd>A / D</kbd> to steer &nbsp; · &nbsp; Hit the mint center to boost'
@@ -225,8 +265,8 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
   } else if (rig.options.tips) {
     elapsed += dt
     if (elapsed > 6) coach(hint)
-    tip = (mobile ? phoneHints : hints)[hint] ?? ''
-    if (!mobile && hint === 0 && !rescue.found.length && p.grounded)
+    tip = (pad ? padHints : mobile ? phoneHints : hints)[hint] ?? ''
+    if (!mobile && !pad && hint === 0 && !rescue.found.length && p.grounded)
       tip += ' &nbsp; · &nbsp; <kbd>Right mouse</kbd> Zip'
     if (p.web?.kind === 'zip' && !rescue.found.length)
       tip = 'Hold through arrival, then <kbd>W</kbd> to climb'
@@ -252,16 +292,25 @@ export function hud(dt, rig, hit, run, remaining, locked, fallback, combo, touch
     tip = mobile
       ? 'Jump to kick off · Hold Climb to stick'
       : '<kbd>Space</kbd> Wall jump · Hold for height &nbsp; · &nbsp; <kbd>E</kbd> Climb'
-  if (mobile && tip.includes('<kbd>'))
+  if (pad && rig.options.tips && !freePitch && remaining <= 0) {
+    if (flight && run.index < 3) tip = 'Steer with either stick · Mint center boosts speed'
+    else if (p.gliding && !run) tip = 'Look down for speed, up for lift'
+    else if (!run && !p.grounded && !p.web) tip = 'Hold RB to glide'
+    if (p.web?.kind === 'swing') tip = 'Release RT on gold for a boost'
+    if (sling) tip = 'Release LB to launch · X to cancel'
+    if (p.wall) tip = 'A to wall jump · Hold X to climb'
+  }
+  if ((mobile || pad) && tip.includes('<kbd>'))
     tip = tip
-      .replace('<kbd>W + Shift + E</kbd>', 'forward + Climb')
-      .replace('<kbd>E</kbd>', 'Climb')
+      .replace('<kbd>W + Shift + E</kbd>', pad ? 'forward + X' : 'forward + Climb')
+      .replace('<kbd>E</kbd>', pad ? 'X' : 'Climb')
       .replace('<kbd>W</kbd>', 'forward')
-      .replace('<kbd>Right mouse</kbd>', 'Zip')
-  if (!mobile && !locked && !fallback)
+      .replace('<kbd>Right mouse</kbd>', pad ? 'LT' : 'Zip')
+  if (!mobile && !pad && !locked && !fallback)
     tip = 'Click the city to capture the mouse &nbsp; · &nbsp; <kbd>Esc</kbd> Pause'
-  if (fallback && tip.includes(hints[0])) tip = tip.replace('<kbd>Mouse</kbd> Look', '<kbd>Arrows</kbd> Look')
-  if (fallback && run && remaining > 0) tip += ' &nbsp; · &nbsp; Arrows to look'
+  if (!pad && fallback && tip.includes(hints[0]))
+    tip = tip.replace('<kbd>Mouse</kbd> Look', '<kbd>Arrows</kbd> Look')
+  if (!pad && fallback && run && remaining > 0) tip += ' &nbsp; · &nbsp; Arrows to look'
   tips.hidden = !tip
   if (tips.innerHTML !== tip) tips.innerHTML = tip
 }

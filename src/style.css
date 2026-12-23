@@ -473,7 +473,7 @@ input[type='checkbox'] {
 }
 #message {
   bottom: auto;
-  top: 35%;
+  top: 22%;
   font-weight: 700;
   color: var(--gold);
   padding: 0.45em 0.9em;
@@ -878,3 +878,32 @@ input[type='checkbox'] {
 #rescue svg {width:2.4em;height:2.4em}
 #rescue strong {font:italic 800 1.56em var(--display)}
 #rescue small {color:#fff}
+
+.gamepad #screen :focus {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.course[data-action=sunburst] {
+  border-color: #ff966c;
+  background: linear-gradient(107deg, #281c45 15%, #482750d9 65%, #592d4b44),
+    radial-gradient(circle at 85% 84%, #ffd58b 0 9%, transparent 9.3%),
+    linear-gradient(170deg, #30244e, #ef785d);
+  text-shadow: 0 1px 3px #341232;
+}
+.course[data-action=sunburst] small { color: #ffe3be; }
+.course[data-action=sunburst]:is(:hover, :focus-visible) { filter: brightness(1.2); }
+html:not(.touch) .panel:has([data-action=sunburst]) .course {
+  padding-block: .55em;
+  row-gap: .17em;
+}
+#reticle.sight { border-color: transparent; }
+#reticle.sight::before, #reticle.sight::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 2px;
+  background: white;
+  left: -8px;
+  transform: rotate(15deg);
+}
+#reticle.sight::after { left: 15px; transform: rotate(-15deg); }

@@ -9,9 +9,11 @@
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
     "test:browser": "node tests/browser.js",
+    "test:gamepad": "node tests/gamepad-browser.js",
+    "test:sunburst": "node tests/sunburst-browser.js",
     "test:touch": "node tests/touch-browser.js",
     "test:rides": "node tests/rides-browser.js",
-    "test:night": "node tests/night-browser.js && node tests/music.js"
+    "test:night": "node tests/night-browser.js && node tests/music.js && node tests/sound.js"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.2.5",

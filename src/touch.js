@@ -51,7 +51,16 @@ export function createTouch(input) {
   const knob = stick.querySelector('i')
   const wingsButton = root.querySelector('[data-pad=Wings]')
   const pointers = new Map()
-  const control = { x: 0, y: 0, sprint: false, wings: false, show, clear, fold: () => wings(false) }
+  const control = {
+    x: 0,
+    y: 0,
+    sprint: false,
+    wings: false,
+    pending: null,
+    show,
+    clear,
+    fold: () => wings(false),
+  }
 
   function wings(state) {
     control.wings = state
@@ -68,6 +77,7 @@ export function createTouch(input) {
     const pointer = pointers.get(id)
     if (!pointer) return
     pointers.delete(id)
+    if (control.pending === pointer) control.pending = null
     const { action, target } = pointer
     target?.classList.remove('pressed')
     if (action === 'Move') steer()
@@ -111,7 +121,11 @@ export function createTouch(input) {
       pointer.radius = box.width * 0.36
       steer(e.clientX - pointer.x, e.clientY - pointer.y, pointer.radius)
     } else if (action === 'Swing' || action === 'Zip') {
-      if (input.shoot(action.toLowerCase())) wings(false)
+      // If the first shot missed, let this thumb drag onto an anchor once.
+      control.pending = null
+      const shot = input.shoot(action.toLowerCase())
+      if (shot) wings(false)
+      else if (shot === false) control.pending = pointer
     } else if (action === 'Wings') {
       wings(!control.wings)
     } else if (keyFor[action] && action !== 'pause' && action !== 'map') input.down(keyFor[action])

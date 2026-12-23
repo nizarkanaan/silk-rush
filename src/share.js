@@ -2,7 +2,7 @@ import { CEILING } from './bounds.js'
 import { courses } from './courses.js'
 import { dailyCourse } from './daily.js'
 import { classicTide, tideCourse } from './tide.js'
-import { flightCourse } from './flight.js'
+import { diveCourse, flightCourse } from './flight.js'
 
 // Share the public game even when a run came from the offline HTML or localhost.
 // The target is a friendly challenge, never a verified score or a local record.
@@ -17,7 +17,7 @@ export function resultLink(run) {
 export function invitation(params) {
   const id = params.get('race')
   if (!id) return null
-  let course = [...courses, tideCourse, flightCourse].find((c) => c.id === id)
+  let course = [...courses, tideCourse, flightCourse, diveCourse].find((c) => c.id === id)
   if (id === 'tide') course = params.has('beat') || params.has('height') ? classicTide : tideCourse
   if (id === 'daily') course = dailyCourse()
   if (id.startsWith('daily-')) course = dailyCourse(id.slice(6))

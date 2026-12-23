@@ -4,7 +4,7 @@ Start as a gold-striped jumping spider in a city of nine districts. Race up a sk
 
 ## Play
 
-**[Play Silk Rush in your browser](https://nizarkanaan.github.io/silk-rush/)** · [Today's challenge](https://nizarkanaan.github.io/silk-rush/?race=daily) · [High Tide](https://nizarkanaan.github.io/silk-rush/?race=tide-peak) · [Night Flight](https://nizarkanaan.github.io/silk-rush/?race=flight)
+**[Play Silk Rush in your browser](https://nizarkanaan.github.io/silk-rush/)** · [Sunburst Dive](https://nizarkanaan.github.io/silk-rush/?race=sunburst) · [Today's challenge](https://nizarkanaan.github.io/silk-rush/?race=daily) · [High Tide](https://nizarkanaan.github.io/silk-rush/?race=tide-peak) · [Night Flight](https://nizarkanaan.github.io/silk-rush/?race=flight)
 
 **On a phone**, open the link in a WebGL 2 browser. Touch controls appear automatically. Play in portrait or turn the phone sideways for a wider view. Start in Open World and hold **Swing** from the starting roof. When the mint ring fills and flashes gold, lift your thumb.
 
@@ -43,7 +43,7 @@ In third person, rotate the camera to the side during a swing to see the thread 
 
 The speedometer includes vertical speed in free flight. A taut web redirects a dive into the arc, and sprinting into a zip landing carries the pull into your next stride. For a precise grip, stop steering before arrival. In High Tide, ease off early enough to brake on the upper roofs. Drag, climbing, braking and impacts still cost speed. Chained moves have a 76 m/s safety limit.
 
-These moves also work in the original timed courses. Wings are available in Open World and Night Flight, keeping existing race times comparable. In **Open World**, link different moves within 3.5 seconds to build a **combo** up to **8×**. Fast rooftop landings, vaults and close passes also count. Check the pause menu for your best score.
+These moves also work in the original timed courses. Wings are available in Open World, Night Flight and Sunburst Dive. In **Open World**, link different moves within 3.5 seconds to build a **combo** up to **8×**. Fast rooftop landings, vaults and close passes also count. Check the pause menu for your best score.
 
 Chase **44 gold moths** across the nine districts. Get close to catch one for 250 points before the multiplier. They dart away when approached and return 12 seconds after a catch. The HUD shows catches in the current Open World session. The lifetime total, Dew and best combo are saved locally.
 
@@ -56,13 +56,13 @@ Chase **44 gold moths** across the nine districts. Get close to catch one for 25
 | Left stick | Move or steer. Push to the gold rim to sprint. |
 | Swipe | Aim and look around. You can also drag while holding an action. |
 | Jump | Tap for a short jump or wall kick. Hold for height and keep sprinting to chain jumps. |
-| Swing / Zip | Hold with a gold reticle to attach. Release to coast. Hold Zip through arrival to land. |
+| Swing / Zip | Hold with a gold reticle to attach. If you miss, drag the same thumb onto a valid target. Release to coast. Hold Zip through arrival to land. |
 | Climb | Hold while moving into a wall or around an edge. Tap on a wall to grab or detach. |
 | Sling | Hold on a surface to charge a slingshot and release to launch. |
 | Wings / Dive | Tap Wings to arm or fold the glider in Open World. Hold Dive to drop. Release to resume gliding if Wings is lit. |
 | Map / Eye / Pause | Travel in Open World, switch view or open the pause menu for settings, respawn and race options. |
 
-In Night Flight, swipe or steer left and right to fly through the rings. The wings open automatically. Adjust swipe speed under **Settings → Look sensitivity**. Menus and progress work without fullscreen or mouse capture. Progress stays in the browser on that device.
+In Sunburst Dive, swipe to aim through the next hoop, including up and down. In Night Flight, steer left or right through the rings. The wings open automatically. Adjust swipe speed under **Settings → Look sensitivity**. Menus and progress work without fullscreen or mouse capture. Progress stays in the browser on that device.
 
 ### Desktop
 
@@ -87,11 +87,27 @@ In Night Flight, swipe or steer left and right to fly through the rings. The win
 | Esc | Pause, resume or go back |
 | F | Toggle fullscreen |
 
-Starting a game or accepting a challenge requests fullscreen and mouse capture. If the browser blocks fullscreen, you can keep playing in the window or press **F** to try again. Resuming and retrying keep your current display mode.
+Starting a game or accepting a challenge with the mouse requests fullscreen and mouse capture. If the browser blocks fullscreen, you can keep playing in the window or press **F** to try again. Resuming and retrying keep your current display mode.
 
 If the browser declines mouse capture, **middle-drag** or use the **arrow keys** to look. Left and right clicks still operate both webs. Losing focus or mouse capture pauses play. Use Settings for look sensitivity, camera comfort, graphics, sound effects and movement tips.
 
-**Game audio** controls all sound. Disable **Music** to hear movement, passing traffic, trains and rooftop vents on their own. City sounds change with your distance from the source. The original synth score adds percussion and arpeggios as you move faster or build a combo. It fades on pause.
+You can turn the camera during a zip. Surface changes still ease the camera around walls and corners.
+
+**Game audio** controls all sound. Listen for a snap on a fast web catch, a thump on a wall kick and a rush of air on a close pass. The perfect release keeps its own chime. Disable **Music** to hear movement, passing traffic, trains and rooftop vents on their own. City sounds change with your distance from the source. The original synth score adds percussion and arpeggios as you move faster or build a combo. It fades on pause.
+
+### Standard gamepad
+
+Press a controller button to activate it. The controls screen and movement tips use Xbox button names. The browser may need a click or keypress for audio and fullscreen.
+
+| Control | Action |
+| --- | --- |
+| Left stick / right stick | Move or steer / look. Push the left stick to the edge to sprint. |
+| RT / LT | Hold to swing / zip. Release to coast. |
+| A / X / B / Y | Jump or wall kick / climb or detach / dive / switch camera |
+| LB / RB | Charge a slingshot / hold to glide |
+| Select / Start | Open World map / pause or resume |
+| D-pad up / down | Respawn / restart timed event |
+| In menus | D-pad to navigate, A to select, B to go back. Left and right adjust sliders. |
 
 ## Graphics
 
@@ -139,9 +155,12 @@ Choose a route and wait for the three-second countdown. Pass the gold checkpoint
 | Skyline Sprint | Six rooftop crossings. Sprint and jump, holding E for the taller landings | 22 s |
 | Chime Tower | Hold W + Shift + E to climb the clock face through three gates and finish on the roof | 5 s |
 | Silk Switchback | Hold right mouse through each landing and release between targets. Only a completed zip into each target counts | 12 s |
+| Sunburst Dive | Steer through 11 rings from Zenith Row to the bridge | 17 s |
 | Night Flight | Pilot the silk wings through 16 rings from the beacon to the bridge | 21 s |
 | High Tide | Outrun the flood through 14 gates and reach the pink beacon | 26 s |
 | Daily challenge | A different race at midnight UTC. Seven routes reverse direction in week two | Varies |
+
+**[Sunburst Dive](https://nizarkanaan.github.io/silk-rush/?race=sunburst)** opens the wings at 268 m. Steer with the mouse, a swipe, either stick or **WASD**. Look down to gain speed and pull up to trade it for height. Bank right after ring 3, dive through the low arch at ring 9, then pull up. Each miss or collision returns you to the last ring with the clock running. The third miss ends the run. Finish to earn **1 extra Dew for every three mint centers**. Press **T** for another attempt against your best ghost.
 
 **Night Flight** opens the wings for you and the wind sets your altitude. Turn with the mouse, **A / D** or the arrow keys. Follow the gold hoop and look through it for the pale preview of the next turn. Fly through the small mint center to add 3 m/s up to 38 m/s. An outer hit costs 2 m/s down to 23 m/s. A miss or collision returns you to the last ring and resets your boost. The third miss ends the run. **R** realigns you at the last ring with the clock running. **T** starts over with all three lives. Your web buttons and ordinary jump moves are inactive in this event.
 
@@ -232,9 +251,11 @@ npm run test:browser
 npm run test:night
 npm run test:rides
 npm run test:touch
+npm run test:sunburst
+npm run test:gamepad
 ```
 
-For the browser suites, leave `npm run dev` running in another terminal or set `GAME_URL` to the preview URL or absolute file URL of the standalone game. The browser suite uses an isolated profile and writes screenshots to `output/browser/` and `output/flight-qa/`. The night suite completes all nine rescues, tests dives and pull-ups in both views, spends Dew on cosmetics, checks flight failure and recovery, shares an aerial best, verifies unlocks after a reload and checks the synth mix with an offline audio render. The ride suite checks moving anchors, boarding, camera modes, release, jump and reset, with screenshots in `output/ride-qa/`. The `?manual` URL parameter freezes the normal animation clock for scripted input. The tests use `window.advanceTime(ms)` to step the same simulation and `window.render_game_to_text()` to inspect it.
+For the browser suites, leave `npm run dev` running in another terminal or set `GAME_URL` to the preview URL or absolute file URL of the standalone game. The browser suite uses an isolated profile and writes screenshots to `output/browser/` and `output/flight-qa/`. The Sunburst suite checks a three-miss failure, a gold finish in both views, bonus Dew, the challenge link and a saved ghost. The controller suite simulates a standard gamepad, including a mid-swing disconnect. The night suite completes all nine rescues, tests dives and pull-ups in both views, spends Dew on cosmetics, checks flight failure and recovery, shares an aerial best, verifies unlocks after a reload and checks the synth mix with an offline audio render. The ride suite checks moving anchors, boarding, camera modes, release, jump and reset, with screenshots in `output/ride-qa/`. The `?manual` URL parameter freezes the normal animation clock for scripted input. The tests use `window.advanceTime(ms)` to step the same simulation and `window.render_game_to_text()` to inspect it.
 
 - `touch.js` captures each finger separately and shares actions with desktop input. The touch suite uses Chromium phone emulation and simultaneous touch events. It checks both orientations, controls, glide and dive transfers, perfect release, the climbing trial and graphics changes. Screenshots go to `output/touch/`.
 - `movement.js`, `collision.js` and `web.js` run fixed 120 Hz physics with swept collision volumes, a moving surface frame and unilateral rope tension. The short sweeps use a static spatial index. The camera uses separate clearance sweeps in `camera.js`.
@@ -242,7 +263,7 @@ For the browser suites, leave `npm run dev` running in another terminal or set `
 - `silk.js` aims the articulated abdomen and tracks the `SilkOrigin` marker on the Blender rig. The visible thread follows that marker during swings and zips. Physics uses the body's collision center so the casting animation adds no input delay or extra force. In first person the line extends through the hidden marker toward the camera.
 - `stage.js`, `world.js`, `horizon.js` and `spider.js` render the scene. `visibility.js` filters repeated props for the camera and the mirrored bay. `quality.js` adjusts resolution during live play. `pigeons.js` animates the rooftop birds in one instanced draw.
 - `environment.js` packs roughness, metalness and emission into three bytes per vertex for batched Blender models. On supported devices it captures the sky and skyline at sunset and night once in two 128-pixel cube maps. `contactShadows.js` follows each foot, clips shadows to the supporting surface and draws the moving ride shadows separately from the cached city shadows.
-- `architectureArt.js` adds district-specific building details. `life.js` animates the street traffic, bay trains, advertising and rooftop steam. `sound.js` mixes the local ambience.
+- `architectureArt.js` adds district-specific building details. `life.js` animates the street traffic, bay trains, advertising and rooftop steam. `pigeons.js` anticipates fast approaches and draws nearby flocks in a single batch. `sound.js` mixes the local ambience.
 - `lighting.js` integrates sunlight through the shadow map, computes screen-space ambient occlusion and estimates one bounce of diffuse light from nearby visible surfaces. It uses half-resolution air and shading buffers, quarter-resolution bloom, and an original 24³ color grading lookup table. The final pass also traces wet street reflections.
 - `surfaces.js` generates normal, roughness and metallic maps, painted wear, wet patches and close-range relief. `breeze.js` drives particles and tree motion on the GPU. `reflections.js` uses a 448 × 256 planar reflection near visible water, capped at 24 updates per second in motion and four when still.
 - `districts.js`, `viaduct.js` and `skypark.js` add the port, terraces, suspension bridge and rooftop walks. `map.js` draws the island from the same footprints the game uses for traversal.
@@ -263,6 +284,7 @@ The Node suite drives each course in both views and checks ground, wall, roof, c
 - The camera pulls close and hides the body when obstructed or aimed steeply away from a surface. Reduced tilt softens rotation but wall and ceiling transitions still change the view.
 - Local bounce light and wet street reflections depend on what the camera sees. Off-screen buildings can disappear from puddles. The bay uses a separate mirrored view. Narrow objects and animated foliage can differ slightly from their cached shadows.
 - Glass reflects a shared skyline. Window interiors are illustrated. Shallow balconies and fire escapes are decorative so the walls stay clear for climbing. Street traffic fades near the spider. The express trains run across the bay outside web range. The Ferris wheel and coaster at Carnival Pier remain rideable.
-- The city has a fixed boundary. Crossing it or falling out returns you to a safe point. Web lines run straight to their anchors and do not wrap around intervening buildings.
+- The distant mountain ridges and bridge beyond the bay are skyline scenery. The city has a fixed boundary. Crossing it or falling out returns you to a safe point. Web lines run straight to their anchors and do not wrap around intervening buildings.
 - Automated browser checks exercised Chromium's fallback controls because the test browser denied native pointer lock. Native captured mouse movement still needs a manual check in a browser that grants it.
+- Controller tests used a simulated standard gamepad. Physical devices and nonstandard mappings remain unverified.
 - Phone testing used Chromium emulation. Actual iOS Safari and Android hardware performance, browser gestures and memory limits can vary.

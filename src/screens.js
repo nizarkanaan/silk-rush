@@ -1,6 +1,7 @@
 import { asset } from './assets.js'
 import { icon } from './icons.js'
 import { courses, readBest } from './courses.js'
+import { diveCourse } from './flight.js'
 import { dailyCourse } from './daily.js'
 import { wardrobe, inspect } from './wardrobe.js'
 import { cityMap } from './map.js'
@@ -41,6 +42,17 @@ const touchControls = [
   ['Pause', 'Respawn, restart a race or turn on Moonlight in Settings.'],
 ]
 export function courseDescription(course) {
+  const pad = document.documentElement.classList.contains('gamepad')
+  if (course.freePitch && pad)
+    return 'Right stick to steer. Dive for speed, pull up for height. Earn extra Dew for bullseyes.'
+  if (course.freePitch && document.documentElement.classList.contains('touch'))
+    return 'Swipe to fly. Dive for speed, pull up for height. Every 3 bullseyes earn 1 extra Dew on finish.'
+  if (pad)
+    return course.description
+      .replace('W + Shift + E', 'forward + X')
+      .replace('the mouse or A / D', 'either stick')
+      .replace('right mouse', 'LT')
+      .replace(/\bE\b/g, 'X')
   if (!document.documentElement.classList.contains('touch')) return course.description
   if (course.type === 'Flight')
     return 'Swipe or steer through the rings. Aim for the center to speed up. Three misses end the run.'
@@ -49,6 +61,19 @@ export function courseDescription(course) {
   if (course.id === 'skyline') return 'Jump between rooftops. Hold Climb to catch an edge or Zip to pull up.'
   return course.description.replace('right mouse', 'Zip').replace(/([Hh]old) E\b/, '$1 Climb')
 }
+const padControls = [
+  ['Left stick', 'Move · Push to the edge to sprint'],
+  ['Right stick', 'Look or steer a flight'],
+  ['RT / LT', 'Hold to swing / zip · Release to coast'],
+  ['A', 'Jump or wall kick · Hold for height'],
+  ['X', 'Climb or detach'],
+  ['B', 'Dive · Back in menus'],
+  ['LB / RB', 'Hold for slingshot / silk wings'],
+  ['Y', 'Switch camera'],
+  ['D-pad ↑ / ↓', 'Respawn / retry race'],
+  ['Select / Start', 'Map / pause and resume'],
+  ['D-pad / A', 'Navigate menus / select'],
+]
 const controls = [
   ['W A S D', 'Crawl or steer in air'],
   ['Mouse or arrows', 'Look around'],
@@ -93,6 +118,7 @@ export function show(
   { map, position, combo, rescue, available, invite, view },
 ) {
   const screen = $('#screen')
+  const pad = document.documentElement.classList.contains('gamepad')
   const touch = document.documentElement.classList.contains('touch')
   if (screen.dataset.page !== page) screen.scrollTop = 0
   screen.dataset.page = page
@@ -112,7 +138,7 @@ export function show(
       ? `${icon('flag')}<span>${run.course.day ? 'Daily · ' : ''}${run.course.name}</span><b id="progress"></b>`
       : icon('globe') +
         'Open World' +
-        (touch ? '' : ' <b>M · Map</b>') +
+        (touch ? '' : pad ? ' <b>Select · Map</b>' : ' <b>M · Map</b>') +
         '<b id="caught" hidden></b><b id="wallet"></b>'
     $('#clock').hidden = !run
     $('#marker').hidden = !run
@@ -146,13 +172,13 @@ export function show(
   if (page === 'races')
     screen.innerHTML = panel(
       'Races &amp; Challenges',
-      `<div class="courses">${courses
+      `<div class="courses">${[diveCourse, ...courses]
         .map((c, i) => {
           const best = readBest(c)
-          return `<button class="course" data-action="race-${i}">
+          return `<button class="course" data-action="${c === diveCourse ? c.id : 'race-' + (i - 1)}">
       <strong>${c.name}</strong><b>${best ? icon('check') + clock(best) : c.type}</b>
-      <span>${courseDescription(c)}</span>
-      <small>${c.gates.length} gates &nbsp; / &nbsp; Gold ${clock(c.gold)}</small>${icon('arrow')}</button>`
+      <span>${c === diveCourse ? 'Dive from 268 m and skim under the bridge.' : courseDescription(c)}</span>
+      <small>${c.gates.length} ${c.freePitch ? 'rings' : 'gates'} &nbsp; / &nbsp; Gold ${clock(c.gold)}</small>${icon('arrow')}</button>`
         })
         .join(
           '',
@@ -186,10 +212,10 @@ export function show(
   if (page === 'controls')
     screen.innerHTML = panel(
       'Controls',
-      `<div class="controls">${(touch ? touchControls : controls)
+      `<div class="controls">${(pad ? padControls : touch ? touchControls : controls)
         .map(([key, label]) => `<div><kbd>${key}</kbd>${label}</div>`)
         .join('')}</div>
-    <p>${touch ? 'Drag your thumb while holding Swing or Zip to turn the camera. For a first glide, open the map and launch from Zenith Row.' : 'Aim at a gold reticle to fire. Release a swing on the gold flash for extra speed. E cancels a web. Open World · Rescue five spiderlings to unlock Frost. Use M to launch from Zenith Row. Middle-drag also turns the camera.'}</p>` +
+    <p>${pad ? 'Use either stick to steer through Sunburst Dive. In Open World, hold RB and look down for speed or up to climb.' : touch ? 'Hold Swing or Zip and drag toward a gold target to catch it. For a first glide, open the map and launch from Zenith Row.' : 'Aim at a gold reticle to fire. Release a swing on the gold flash for extra speed. E cancels a web. Open World · Rescue five spiderlings to unlock Frost. Use M to launch from Zenith Row. Press a gamepad button to use a controller.'}</p>` +
         back,
     )
   if (page === 'pause')
@@ -232,7 +258,7 @@ export function show(
       ${run.reward ? '<br><strong class="unlock">+' + run.reward + ' Dew · ' + options.dew + ' saved</strong>' : ''}
       ${run.unlocked?.length ? '<br><strong class="unlock">Unlocked · ' + run.unlocked.join(' + ') + '</strong>' : ''}
     </p>
-    <div class="stack">${button('retry', 'reset', touch ? 'Retry' : 'Retry · T', true)}${button('share', 'share', 'Copy challenge link')}
+    <div class="stack">${button('retry', 'reset', pad ? 'Retry · D-pad ↓' : touch ? 'Retry' : 'Retry · T', true)}${button('share', 'share', 'Copy challenge link')}
       <input id="shareLink" aria-label="Copy this challenge link" hidden readonly>
       <div class="eventLinks">${small('races', 'flag', 'Change course')}${small('home', 'home', 'Main menu')}</div></div>`,
     )

@@ -63,5 +63,6 @@ export function equip(options, slot, id, buy = false) {
 export function rewardRun(options, run) {
   if (!run.finished || run.failed || run.reward) return
   run.reward = run.newBest ? 8 : 5
+  if (run.course?.freePitch) run.reward += Math.floor((run.clean ?? 0) / 3)
   options.dew += run.reward
 }

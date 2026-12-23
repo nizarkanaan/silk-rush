@@ -1,6 +1,7 @@
 import './style.css'
 import './menus-mobile.css'
 import './touch.css'
+import { createGamepad } from './gamepad.js'
 import { createTouch } from './touch.js'
 import { buildStage } from './stage.js'
 import { Crawler, HOME, STEP, UP } from './movement.js'
@@ -11,7 +12,7 @@ import { Combo } from './combo.js'
 import { courses, readBest, Run } from './courses.js'
 import { dailyCourse } from './daily.js'
 import { tideCourse, classicTide } from './tide.js'
-import { flightCourse, flightControls, launchFlight } from './flight.js'
+import { diveCourse, flightCourse, flightControls, launchFlight } from './flight.js'
 import { Ghost } from './ghost.js'
 import { earnedLooks, loadCollection, equip, items, rewardRun } from './collection.js'
 import { inspect } from './wardrobe.js'
@@ -72,7 +73,8 @@ const rescue = new Rescue(options.rescued)
 options.flew ||= !!readBest(flightCourse)
 const invite = invitation(new URLSearchParams(location.search))
 options.escaped ||= !!readBest(tideCourse) || !!readBest(classicTide)
-options.raced ||= options.flew || options.escaped || courses.some((c) => readBest(c))
+options.raced ||=
+  options.flew || options.escaped || !!readBest(diveCourse) || courses.some((c) => readBest(c))
 loadCollection(options, rescue.found.length)
 const availableLooks = () => earnedLooks(options, combo.best, rescue.found.length)
 let view
@@ -83,16 +85,18 @@ if (!availableLooks().some((look) => look.id === options.look)) options.look = '
 const active = () => page === 'countdown' || page === 'playing'
 const precision = () => run?.course.type === 'Precision'
 const survival = () => run?.course.type === 'Survival'
-const flight = () => run?.course === flightCourse
-const touch = mobile
-  ? createTouch({
-      down: (key) => press(key),
-      up: releaseKey,
-      look: (x, y) => rig.turn(x, y),
-      shoot: fireWeb,
-      release: releaseWeb,
-    })
-  : null
+const flight = () => run?.course.type === 'Flight'
+const nightFlight = () => run?.course === flightCourse
+const usingPad = () => document.documentElement.classList.contains('gamepad')
+const actions = {
+  down: (key) => press(key),
+  up: releaseKey,
+  look: (x, y) => rig.turn(x, y),
+  shoot: fireWeb,
+  release: releaseWeb,
+}
+const touch = mobile ? createTouch(actions) : null
+const pad = createGamepad(actions)
 let district = destinations[0]
 function menu() {
   show(page, run, options, back, {
@@ -126,7 +130,7 @@ function change(name) {
 change(invite ? 'invite' : 'home')
 
 function capture() {
-  if (mobile || document.pointerLockElement) return
+  if (mobile || usingPad() || document.pointerLockElement) return
   fallback = !canvas.requestPointerLock
   if (fallback) return
   try {
@@ -168,6 +172,7 @@ function resume(needCapture = true) {
 
 function reset() {
   touch?.fold()
+  if (touch) touch.pending = null
   p.reset(run?.spawn ?? district.pose)
   combo.reset()
   rescue.reset(p.p)
@@ -177,10 +182,7 @@ function reset() {
   let pitch = run ? -0.11 : district.pitch
   if (precision()) pitch = run.index ? 0.995 : 0.57
   if (run?.course.id === 'spire' || survival()) pitch = -0.06
-  if (flight()) {
-    launchFlight(run, p)
-    pitch = run.index < 7 ? -0.32 : -0.17
-  }
+  if (flight()) pitch = launchFlight(run, p)
   rig.reset(pitch)
   refreshAim()
 }
@@ -188,7 +190,7 @@ function start(course, instant = false) {
   combo.moths = 0
   district = destinations[0]
   run = course ? new Run(course) : null
-  rig.night = Number(flight() || options.night)
+  rig.night = Number(nightFlight() || options.night)
   remaining = course && !instant ? 3 : 0
   acc = 0
   resetHints()
@@ -252,12 +254,16 @@ document.addEventListener('click', async (e) => {
   }
   playSound('ui')
   if (id === 'full') return full()
-  if (id === 'explore' || id.startsWith('race-') || ['flight', 'tide', 'daily', 'accept'].includes(id)) {
+  if (
+    id === 'explore' ||
+    id.startsWith('race-') ||
+    ['flight', 'sunburst', 'tide', 'daily', 'accept'].includes(id)
+  ) {
     // Both requests need the original click. Fullscreen consumes activation,
     // so capture first, even when the city is still loading.
     launching = true
     capture()
-    if (!document.fullscreenElement) full()
+    if (!document.fullscreenElement && !usingPad()) full()
     if (!rig) {
       button.disabled = true
       const label = button.querySelector('span')
@@ -271,6 +277,7 @@ document.addEventListener('click', async (e) => {
     }
     if (id === 'accept') return start(invite.course)
     if (id === 'daily') return start(dailyCourse())
+    if (id === 'sunburst') return start(diveCourse)
     if (id === 'flight') return start(flightCourse)
     if (id === 'tide') return start(tideCourse)
     return start(id === 'explore' ? null : courses[Number(id.slice(5))])
@@ -328,7 +335,9 @@ document.addEventListener('click', async (e) => {
         : district === summit || district === outerDistricts[0]
           ? mobile
             ? 'Tap Wings and sprint off the edge'
-            : 'Run off the edge · Hold V to glide'
+            : usingPad()
+              ? 'Run off the edge · Hold RB to glide'
+              : 'Run off the edge · Hold V to glide'
           : district.name,
     )
     draw(1 / 60)
@@ -347,7 +356,7 @@ document.addEventListener('input', (e) => {
     options.sensitivity = +el.value
     $('#sval').textContent = options.sensitivity.toFixed(1) + '×'
   } else if (el.type === 'checkbox') options[el.id] = el.checked
-  if (el.id === 'night' && rig && !flight()) rig.night = Number(options.night)
+  if (el.id === 'night' && rig && !nightFlight()) rig.night = Number(options.night)
   if (el.id === 'effects' || el.id === 'night') redrawMenu()
   save()
 })
@@ -386,27 +395,25 @@ canvas.addEventListener('mousedown', (e) => {
   if (e.button === 0 || e.button === 2) fireWeb(e.button === 0 ? 'swing' : 'zip')
 })
 function fireWeb(kind) {
-  if (page !== 'playing' || flight()) return false
+  if (page !== 'playing' || flight()) return null
   const error = p.fire(kind, aim)
   if (error) {
     playSound('error')
     notify(error, 1, true)
-    return
+    return false
   }
   playSound(kind)
   coach(kind === 'swing' ? 3 : 4)
   return true
 }
 function releaseWeb(kind, timed = true) {
-  if (kind === 'swing') {
-    const perfect = p?.web?.perfect
-    if (p?.release('swing', timed) && timed && perfect) {
-      if (!run) combo.add('Perfect release')
-      notify('Perfect release!', 0.7)
-      playSound('perfect')
-    }
-  }
-  if (kind === 'zip') p?.release('zip')
+  const perfect = kind === 'swing' && p?.web?.perfect
+  if (!p?.release(kind, timed) || !timed) return
+  if (perfect) {
+    if (!run) combo.add('Perfect release')
+    notify('Perfect release!', 0.7)
+    playSound('perfect')
+  } else playSound('release')
 }
 window.addEventListener('mouseup', (e) => {
   if (!mobile && (e.button === 0 || e.button === 2)) releaseWeb(e.button === 0 ? 'swing' : 'zip')
@@ -434,7 +441,7 @@ function press(key, e = {}) {
     run &&
     (active() || page === 'result' || page === 'pause')
   ) {
-    e.preventDefault()
+    e.preventDefault?.()
     return start(run.course, true)
   }
   if (key === 'KeyF') full()
@@ -453,7 +460,7 @@ function press(key, e = {}) {
     rig.first = !rig.first
     coach(7)
   }
-  if (key === 'KeyN' && !flight() && !e.ctrlKey && !e.metaKey) {
+  if (key === 'KeyN' && !nightFlight() && !e.ctrlKey && !e.metaKey) {
     options.night = !options.night
     notify(options.night ? 'Moonlight' : 'Sunset', 1)
     save()
@@ -467,7 +474,11 @@ function press(key, e = {}) {
   if (key === 'KeyR') {
     if (survival() && run.spawn.position.y <= run.water)
       return notify(
-        mobile ? 'Checkpoint flooded · Pause to restart' : 'Checkpoint flooded · T to restart',
+        usingPad()
+          ? 'Checkpoint flooded · D-pad down to restart'
+          : mobile
+            ? 'Checkpoint flooded · Pause to restart'
+            : 'Checkpoint flooded · T to restart',
         1,
         true,
       )
@@ -476,15 +487,16 @@ function press(key, e = {}) {
   }
   if (flight()) return
   if (key === 'KeyE') {
-    const approaching = touch?.x || touch?.y || ['KeyW', 'KeyS', 'KeyA', 'KeyD'].some((k) => keys.has(k))
+    const approaching =
+      touch?.x || touch?.y || pad.x || pad.y || ['KeyW', 'KeyS', 'KeyA', 'KeyD'].some((k) => keys.has(k))
     // Climb and the stick can land in either order on the same frame.
-    if (mobile && p.grounded && !p.wall && !p.web && (approaching || p.n.y === 1)) return
+    if ((mobile || usingPad()) && p.grounded && !p.wall && !p.web && (approaching || p.n.y === 1)) return
     if (p.wall || p.web || !approaching || p.n.y !== 1) notify(p.toggle())
   }
   const kicking = !!p.wall
   if (key === 'Space' && p.jump()) {
     if (!run && kicking) combo.add('Wall kick')
-    playSound('jump')
+    playSound(kicking ? 'kick' : 'jump')
     coach(1)
   }
 }
@@ -502,13 +514,13 @@ function step() {
     return
   }
   const down = (code) => Number(keys.has(code))
-  const x = touch?.x || down('KeyD') - down('KeyA')
+  const x = touch?.x || pad.x || down('KeyD') - down('KeyA')
   if (keys.size) {
     const turn = 8 / options.sensitivity
     rig.turn(turn * (down('ArrowRight') - down('ArrowLeft')), turn * (down('ArrowDown') - down('ArrowUp')))
   }
-  const y = touch?.y || down('KeyW') - down('KeyS')
-  const sprint = touch?.sprint || keys.has('ShiftLeft') || keys.has('ShiftRight')
+  const y = touch?.y || pad.y || down('KeyW') - down('KeyS')
+  const sprint = touch?.sprint || pad.sprint || keys.has('ShiftLeft') || keys.has('ShiftRight')
   if (sprint && (x || y)) coach(0)
   if (sprint && keys.has('Space') && (x || y)) coach(2)
   const dive = keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('KeyX')
@@ -516,10 +528,11 @@ function step() {
   const soaring = p.gliding
   const airborne = !p.grounded
   if (flight() && x) rig.turn((x * 5.4) / options.sensitivity, 0)
+  if (run?.course.freePitch && y) rig.turn(0, (-y * 4.4) / options.sensitivity)
   const action = p.step(
     STEP,
     flight()
-      ? flightControls(run, p)
+      ? flightControls(run, p, rig.pitch)
       : {
           x,
           y,
@@ -534,10 +547,19 @@ function step() {
   if (airborne && p.grounded && touch?.wings) touch.fold()
   if (p.gliding && !soaring) playSound('wings')
   if (p.web?.perfect && !ready) playSound('ready')
-  if (action === 'kick') playSound('jump')
+  else if (p.web?.kind === 'swing' && p.web.firstTension === p.web.elapsed && p.v.lengthSq() > 20 ** 2)
+    playSound('catch')
+  if (action === 'kick') playSound('kick')
   if (action === 'board') {
     rig.settlePitch = -0.08
-    notify(mobile ? 'On board · Tap Jump to get off' : 'On board · Space to jump off', 1.6)
+    notify(
+      usingPad()
+        ? 'On board · A to jump off'
+        : mobile
+          ? 'On board · Tap Jump to get off'
+          : 'On board · Space to jump off',
+      1.6,
+    )
     playSound('gate')
   }
   if (action === 'jump' || action === 'vault') playSound('bound')
@@ -547,7 +569,9 @@ function step() {
     notify(water ? 'Back on dry land' : 'Returned to safety')
   }
   if (!run) {
+    const lastScore = combo.score
     combo.step(STEP, p, action)
+    if (combo.label === 'Near miss' && combo.score > lastScore) playSound('skim')
     const catches = stage.moths.step(STEP, p.p)
     for (let i = 0; i < catches; i++) combo.add('Moth caught')
     if (catches) {
@@ -592,7 +616,7 @@ function step() {
         rewardRun(options, run)
         const previous = availableLooks()
         options.raced = true
-        if (flight()) options.flew = true
+        if (nightFlight()) options.flew = true
         if (survival()) options.escaped = true
         run.unlocked = availableLooks()
           .filter((l) => !previous.includes(l))
@@ -616,22 +640,37 @@ function step() {
           : ' · ' + Math.abs(delta).toFixed(2) + 's ' + (delta < 0 ? 'ahead' : 'behind')
     const label = flight()
       ? run.centered
-        ? 'Bullseye! · ' + run.speed + ' m/s'
+        ? 'Bullseye! · ' + (run.course.freePitch ? Math.round(p.v.length()) : run.speed) + ' m/s'
         : 'Ring ' + run.index
       : 'Gate ' + run.index
     notify(label + detail, 0.8)
   } else if (precision() && p.arrived)
-    notify(mobile ? 'Missed target · Pause to reset' : 'Missed target · R to retry', 1, true)
+    notify(
+      usingPad()
+        ? 'Missed target · D-pad up to retry'
+        : mobile
+          ? 'Missed target · Pause to reset'
+          : 'Missed target · R to retry',
+      1,
+      true,
+    )
 }
 
 function refreshAim() {
-  aim = aimWeb(stage.boxes, rig.camera.position, rig.look, p.p)
+  aim = flight() ? null : aimWeb(stage.boxes, rig.camera.position, rig.look, p.p)
 }
 function draw(dt) {
   refreshAim()
-  const target = Number(flight() || options.night)
+  if (touch?.pending?.drag && aim && !aim.error && !p.web && page === 'playing') {
+    if (fireWeb(touch.pending.action.toLowerCase())) {
+      touch.fold()
+      notify('Web caught', 0.45)
+    }
+    touch.pending = null
+  }
+  const target = Number(nightFlight() || options.night)
   rig.night += Math.sign(target - rig.night) * Math.min(Math.abs(target - rig.night), dt / 1.8)
-  const speed = page === 'countdown' ? 0 : !p.grounded && !flight() ? p.v.length() : p.travelSpeed
+  const speed = page === 'countdown' ? 0 : !p.grounded && !nightFlight() ? p.v.length() : p.travelSpeed
   wind(options.sound ? speed : 0)
   music({
     active: true,
@@ -660,6 +699,7 @@ function frame(now) {
   const elapsed = (now - last) / 1000
   const delta = Math.max(0, Math.min(0.1, elapsed))
   last = now
+  if (!manual) pad.poll(delta, active())
   if (page === 'looks') stage?.preview(delta, view)
   else if (!manual && active()) {
     const scale = resolution(elapsed)
@@ -671,6 +711,7 @@ function frame(now) {
 const manual = new URLSearchParams(location.search).has('manual')
 requestAnimationFrame(frame)
 window.advanceTime = (ms) => {
+  if (manual) pad.poll(Math.min(ms / 1000, 0.1), active())
   advance(ms / 1000)
   last = performance.now()
 }

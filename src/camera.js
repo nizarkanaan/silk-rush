@@ -9,6 +9,7 @@ export function basis(forward, up) {
 }
 
 const pitchRotation = new Quaternion(),
+  yawRotation = new Quaternion(),
   right = new V(1, 0, 0)
 export class Orbit {
   constructor(player, options) {
@@ -34,7 +35,12 @@ export class Orbit {
   turn(dx, dy) {
     if (dy) this.settlePitch = null
     const sensitivity = 0.00245 * this.options.sensitivity
-    this.player.forward.applyAxisAngle(this.player.n, -dx * sensitivity)
+    if (dx) {
+      this.player.forward.applyAxisAngle(this.player.n, -dx * sensitivity)
+      // Follow the thumb or mouse immediately, even during a zip. Rotating
+      // in the camera's local frame keeps the surface transition independent.
+      this.frame.multiply(yawRotation.setFromAxisAngle(UP, -dx * sensitivity))
+    }
     this.pitch = M.clamp(this.pitch - dy * sensitivity, -1.5, 1.5)
   }
 
@@ -48,7 +54,7 @@ export class Orbit {
     }
     this.blend = M.lerp(this.blend, this.first ? 0 : 1, smooth(13))
     const desired = basis(p.forward, p.n)
-    // Lag large changes of surface frame, but keep mouse look snappy.
+    // Only the change of surface needs easing. Player look is applied in turn().
     const rate = this.frame.angleTo(desired) > 0.4 ? (this.options.reduceTilt ? 7 : 11) : 28
     // A zip can cross a whole alley in 200 ms. Avoid twisting the view into
     // gravity space halfway through a wall-to-wall shot.
